@@ -15,8 +15,12 @@ export class OllamaClient {
     const resolved = await Promise.all(
       tags.models.map(async (entry) => {
         if (entry.capabilities) return fromTagEntry(entry);
-        const show = await this.call('/api/show', 'POST', ShowResponseSchema, { model: entry.name });
-        return toModelInfo(entry.name, show.capabilities ?? [], contextFromModelInfo(show.model_info));
+        try {
+          const show = await this.call('/api/show', 'POST', ShowResponseSchema, { model: entry.name });
+          return toModelInfo(entry.name, show.capabilities ?? [], contextFromModelInfo(show.model_info));
+        } catch {
+          return { name: entry.name, contextLength: null, supportsTools: false };
+        }
       }),
     );
     return resolved
@@ -31,16 +35,22 @@ export class OllamaClient {
     body?: unknown,
   ): Promise<z.infer<T>> {
     let json: unknown;
+    let status: number;
     try {
       const res = await this.request({
         url: this.baseUrl().replace(/\/+$/, '') + path,
         method,
         contentType: body === undefined ? undefined : 'application/json',
         body: body === undefined ? undefined : JSON.stringify(body),
+        throw: false,
       });
+      status = res.status;
       json = res.json;
     } catch (err) {
       throw new OllamaUnreachableError(err instanceof Error ? err.message : undefined);
+    }
+    if (status < 200 || status >= 300) {
+      throw new OllamaResponseError(`Ollama returned HTTP ${String(status)} for ${path}`);
     }
     const parsed = schema.safeParse(json);
     if (!parsed.success) {
