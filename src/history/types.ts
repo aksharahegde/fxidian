@@ -1,4 +1,4 @@
-import type { SelectionAttachment } from '../backend/types';
+import type { SelectionAttachment, SessionSeed } from '../backend/types';
 import type { ToolName } from '../tools/names';
 
 export interface StoredTool {
@@ -25,6 +25,15 @@ export interface StoredChat {
   updated: Date;
   context: string | null;
   messages: StoredMessage[];
+}
+
+export interface ChatStore {
+  list(): Promise<ChatSummary[]>;
+  load(id: string): Promise<StoredChat>;
+  save(chat: StoredChat): Promise<void>;
+  remove(id: string): Promise<void>;
+  seedFor(id: string): Promise<SessionSeed>;
+  writeCheckpoint(id: string, bytes: Uint8Array): Promise<void>;
 }
 
 export interface ChatSummary {

@@ -56,6 +56,16 @@ class FakeVault {
     this.s.folders.add(path);
     return Promise.resolve(new TFolder(path));
   }
+  rename(f: TFile, to: string): Promise<void> {
+    const text = this.s.text.get(f.path);
+    if (text === undefined) return Promise.reject(new Error('ENOENT: ' + f.path));
+    const m = this.s.mtime.get(f.path) ?? Date.now();
+    this.s.text.delete(f.path);
+    this.s.mtime.delete(f.path);
+    this.s.text.set(to, text);
+    this.s.mtime.set(to, m);
+    return Promise.resolve();
+  }
   modify(f: TFile, data: string): Promise<void> {
     this.s.set(f.path, data);
     return Promise.resolve();
