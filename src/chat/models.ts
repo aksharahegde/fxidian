@@ -1,5 +1,6 @@
 import type { ModelInfo } from '../ollama/models';
-import { missingModelHint, modelSwitchBanner, NO_TOOLS_HINT } from './banners';
+import { OllamaCorsError, OllamaUnreachableError } from '../ollama/errors';
+import { corsBanner, missingModelHint, modelSwitchBanner, NO_TOOLS_HINT, unreachableBanner } from './banners';
 import { checkConnection } from './connection';
 import type { ControllerDeps } from './controller-deps';
 import type { Banner, ChatViewEvent, ModelOption } from './events';
@@ -27,6 +28,23 @@ export class ModelCoordinator {
     if (this.snap.banner === null && banner === null) return;
     this.snap.banner = banner;
     this.emit({ type: 'banner', banner });
+  }
+
+  reportTurnError(err: unknown): void {
+    if (err instanceof OllamaCorsError) this.setBanner(corsBanner());
+    else if (err instanceof OllamaUnreachableError) this.setBanner(unreachableBanner(this.deps.settings().ollamaBaseUrl));
+  }
+
+  async restore(model: string): Promise<void> {
+    if (model === '') return;
+    if (this.info(model)) {
+      await this.select(model);
+      return;
+    }
+    const { selected } = this.snap;
+    if (selected === null || selected === model) return;
+    this.snap.modelHint = missingModelHint(model, selected);
+    this.emit({ type: 'model-hint', text: this.snap.modelHint });
   }
 
   async select(id: string): Promise<void> {

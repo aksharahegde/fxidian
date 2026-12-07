@@ -1,34 +1,36 @@
-import type { ToolOutcome } from '../approval/channel';
 import type { PromptContext } from '../backend/types';
 import type { ModelInfo } from '../ollama/models';
-import { OllamaCorsError, OllamaUnreachableError } from '../ollama/errors';
-import { corsBanner, unreachableBanner } from './banners';
 import type { ControllerDeps } from './controller-deps';
 import { Emitter } from './emitter';
 import type { ChatSnapshot, ChatViewEvent, SelectionAttachment, UiPart } from './events';
 import { MessageState } from './message-state';
 import { ModelCoordinator } from './models';
+import type { ChatControllerPort } from './port';
+import { ChatSessions } from './sessions';
 import { initialSnapshot, type SnapshotFields } from './snapshot';
-import { ToolCallTracker } from './tool-tracker';
+import { OutcomeRouter } from './outcome-router';
 import { runTurn, type TurnResult } from './turn-runner';
 
 export type { ControllerDeps } from './controller-deps';
 
-export class ChatController {
+export class ChatController implements ChatControllerPort {
   readonly events = new Emitter<ChatViewEvent>();
   private readonly state = new MessageState();
-  private readonly tracker = new ToolCallTracker();
-  private readonly outcomes = new Map<string, ToolOutcome>();
+  private readonly router = new OutcomeRouter(this.state, (e) => { this.emit(e); });
   private snap: SnapshotFields = initialSnapshot();
   private abort: AbortController | null = null;
-  private chatId: string;
   private readonly models: ModelCoordinator;
+  private readonly sessions: ChatSessions;
   private readonly offReport: () => void;
 
   constructor(private readonly deps: ControllerDeps) {
-    this.chatId = deps.newId();
     this.models = new ModelCoordinator(deps, this.snap, (e) => { this.emit(e); });
-    this.offReport = deps.channel.onReport((e) => { this.onOutcome(e.callId, e.name, e.outcome); });
+    this.sessions = new ChatSessions({
+      deps, state: this.state, snap: this.snap, models: this.models,
+      emit: (e) => { this.emit(e); },
+      reset: () => { deps.approver.resetSession(); this.router.reset(); },
+    });
+    this.offReport = deps.channel.onReport((e) => { this.router.handle(e.callId, e.name, e.outcome); });
   }
 
   snapshot(): ChatSnapshot {
@@ -44,8 +46,7 @@ export class ChatController {
   }
 
   private patchContext(patch: Partial<ChatSnapshot['context']>): void {
-    this.snap.context = { ...this.snap.context, ...patch };
-    this.emit({ type: 'context', context: this.snap.context });
+    this.emit({ type: 'context', context: (this.snap.context = { ...this.snap.context, ...patch }) });
   }
 
   attachSelection(sel: SelectionAttachment | null): void {
@@ -68,33 +69,40 @@ export class ChatController {
     await this.models.select(id);
   }
 
-  refreshModels(): Promise<void> {
-    return this.models.refresh();
-  }
+  refreshModels = (): Promise<void> => this.models.refresh();
 
-  modelInfo(id: string): ModelInfo | undefined {
-    return this.models.info(id);
-  }
+  modelInfo = (id: string): ModelInfo | undefined => this.models.info(id);
 
   async newChat(): Promise<void> {
     if (this.abort) return;
-    await this.deps.backend.reset(undefined, (this.chatId = this.deps.newId()));
-    this.deps.approver.resetSession();
-    this.tracker.reset();
-    this.outcomes.clear();
-    this.emit({ type: 'chat-loaded', messages: [] });
+    await this.sessions.fresh();
     this.setIncludeNote(true);
+  }
+
+  async loadChat(id: string): Promise<void> {
+    if (this.abort) return;
+    await this.sessions.load(id);
+  }
+
+  resumeLast = (): Promise<void> => this.sessions.resume();
+
+  async retry(): Promise<void> {
+    if (this.abort) return;
+    const prior = await this.sessions.rewind();
+    if (prior === null) return;
+    this.attachSelection(prior.selection);
+    await this.send(prior.text);
   }
 
   async send(raw: string): Promise<void> {
     const text = raw.trim();
     if (text === '' || this.abort) return;
     const abort = (this.abort = new AbortController());
+    if (!(await this.sessions.beforeSend())) return void (this.abort = null);
     const { path: activePath, include: includeNote } = this.snap.context;
     const selection = this.snap.selection ?? undefined;
     const ctx: PromptContext = { activePath, includeNote, selection };
-    this.outcomes.clear();
-    this.tracker.reset();
+    this.router.reset();
     this.setStatus('generating');
     this.addMessage('user', [{ kind: 'text', text }], selection);
     this.attachSelection(null);
@@ -103,12 +111,12 @@ export class ChatController {
     try {
       result = await runTurn({
         backend: this.deps.backend, text, ctx, signal: abort.signal, messageId: reply,
-        tracker: this.tracker, outcomes: this.outcomes, emit: (e) => { this.emit(e); },
+        tracker: this.router.tracker, outcomes: this.router.outcomes, emit: (e) => { this.emit(e); },
       });
     } catch (err) {
-      if (err instanceof OllamaCorsError) this.models.setBanner(corsBanner());
-      else if (err instanceof OllamaUnreachableError) this.models.setBanner(unreachableBanner(this.deps.settings().ollamaBaseUrl));
+      this.models.reportTurnError(err);
     } finally {
+      if (result !== 'error') await this.sessions.persist();
       this.abort = null;
       this.setStatus('idle');
     }
@@ -117,16 +125,6 @@ export class ChatController {
       this.emit({ type: 'announce', text: 'Assistant replied' });
     }
     if (result === 'stopped') this.emit({ type: 'announce', text: 'Stopped' });
-  }
-
-  private onOutcome(callId: string | null, name: Parameters<ToolCallTracker['bind']>[0], outcome: ToolOutcome): void {
-    const id = this.tracker.bind(name, callId);
-    if (id === null) return;
-    this.outcomes.set(id, outcome);
-    const found = this.state.findTool(id);
-    if (!found) return;
-    const status = outcome === 'failed' ? 'error' : outcome;
-    this.emit({ type: 'tool', messageId: found.messageId, tool: { ...found.tool, status } });
   }
 
   private addMessage(role: 'user' | 'assistant', parts: UiPart[], selection?: SelectionAttachment, model?: string): string {

@@ -4,13 +4,15 @@ import { ChatController } from '../../src/chat/controller';
 import type { ChatViewEvent } from '../../src/chat/events';
 import { parseSettings } from '../../src/settings';
 import type { OllamaClient } from '../../src/ollama/client';
-import type { ChatStore } from '../../src/history/types';
+import { FakeStore } from './fake-store';
 import { FakeBackend, type Step } from './fake-backend';
 
 export interface HarnessOverrides {
   client?: Pick<OllamaClient, 'listModels'>;
   probeStreaming?: () => Promise<void>;
   settings?: Record<string, unknown>;
+  store?: FakeStore;
+  lastChatId?: string | null;
 }
 
 export function makeController(script: Step[], over: HarnessOverrides = {}) {
@@ -18,22 +20,25 @@ export function makeController(script: Step[], over: HarnessOverrides = {}) {
   const channel = new ApprovalChannel();
   const cfg = parseSettings({ defaultModel: 'qwen3:8b', ...over.settings });
   let n = 0;
+  const notices: string[] = [];
+  const lastIds: Array<string | null> = [];
+  const store = over.store ?? new FakeStore();
   const controller = new ChatController({
     backend,
     client: (over.client ?? { listModels: () => Promise.resolve([]) }) as unknown as OllamaClient,
-    store: {} as ChatStore,
+    store,
     channel,
     approver: new SessionApprover(() => Promise.resolve({ approved: true, autoApplyRest: false }), () => false, () => undefined),
     settings: () => cfg,
     probeStreaming: over.probeStreaming ?? (() => Promise.resolve()),
-    lastChatId: { get: () => null, set: () => Promise.resolve() },
-    notify: () => undefined,
+    lastChatId: { get: () => over.lastChatId ?? null, set: (id) => { lastIds.push(id); return Promise.resolve(); } },
+    notify: (m) => { notices.push(m); },
     now: () => new Date(0),
     newId: () => `id${String(++n)}`,
   });
   const seen: ChatViewEvent[] = [];
-  for (const type of ['status', 'message-added', 'text-delta', 'tool', 'turn-ended', 'announce', 'selection', 'models', 'model-hint', 'banner'] as const) {
+  for (const type of ['status', 'message-added', 'text-delta', 'tool', 'turn-ended', 'announce', 'chat-loaded', 'selection', 'models', 'model-hint', 'banner'] as const) {
     controller.events.on(type, (e) => seen.push(e));
   }
-  return { controller, backend, channel, seen, cfg };
+  return { controller, backend, channel, seen, cfg, store, notices, lastIds };
 }
