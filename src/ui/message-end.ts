@@ -4,6 +4,7 @@ import type { ChatControllerPort } from '../chat/port';
 export function renderEndLine(
   parent: HTMLElement,
   port: ChatControllerPort,
+  showRetry: boolean,
   outcome: 'complete' | 'stopped' | 'error',
   error?: string,
 ): void {
@@ -15,7 +16,10 @@ export function renderEndLine(
   }
   setIcon(line.createSpan({ cls: 'fxidian-end-icon' }), 'alert-circle');
   line.createSpan({ text: error ?? 'Something went wrong' });
+  if (!showRetry) return;
   line.createEl('button', { cls: 'fxidian-retry', text: 'Retry' }).addEventListener('click', () => {
-    void port.retry();
+    port.retry().catch((err: unknown) => {
+      console.error('fxidian: retry failed', err);
+    });
   });
 }

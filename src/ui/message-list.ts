@@ -1,4 +1,4 @@
-import { Component, type App } from 'obsidian';
+import { Component, type App, type HoverParent } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { UiMessage } from '../chat/events';
 import { MessageBlock } from './message-block';
@@ -10,6 +10,7 @@ export class MessageList extends Component {
   private readonly follow: AutoScroll;
   private readonly blocks = new Map<string, MessageBlock>();
   private readonly offs: (() => void)[] = [];
+  private lastId: string | null = null;
   private disposed = false;
 
   constructor(
@@ -17,6 +18,7 @@ export class MessageList extends Component {
     private readonly app: App,
     private readonly port: ChatControllerPort,
     private readonly sourcePath: () => string,
+    private readonly hoverParent: HoverParent,
   ) {
     super();
     this.wrap = parent.createDiv({ cls: 'fxidian-messages-wrap' });
@@ -54,6 +56,7 @@ export class MessageList extends Component {
         this.follow.scrollToBottom();
       }),
       ev.on('message-added', (e) => {
+        this.lastId = e.message.id;
         this.add(e.message, e.message.role === 'assistant' && e.message.outcome === undefined);
         if (e.message.role === 'user') this.follow.scrollToBottom();
         else grow();
@@ -82,6 +85,7 @@ export class MessageList extends Component {
   private loadMessages(messages: readonly UiMessage[], generating: boolean): void {
     this.clear();
     const last = messages.length - 1;
+    this.lastId = messages[last]?.id ?? null;
     messages.forEach((m, i) => {
       this.add(m, generating && i === last && m.role === 'assistant' && m.outcome === undefined);
     });
@@ -94,6 +98,8 @@ export class MessageList extends Component {
       message,
       sourcePath: this.sourcePath(),
       streaming,
+      hoverParent: this.hoverParent,
+      isLast: () => this.lastId === message.id,
     });
     this.blocks.set(message.id, block);
     this.addChild(block);

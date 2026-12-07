@@ -1,4 +1,4 @@
-import { ItemView, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, type HoverPopover, type WorkspaceLeaf } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { ChatSnapshot } from '../chat/events';
 import { mountContextChip } from './context-chip';
@@ -12,7 +12,7 @@ const JSPI_MESSAGE = 'fxidian needs a newer Obsidian (WebAssembly JSPI unavailab
 
 const isJspiDisabled = (s: ChatSnapshot): boolean => s.status === 'disabled' && s.reason === 'jspi';
 function mountTranscript(parent: HTMLElement, view: ChatView, port: ChatControllerPort): Part {
-  const list = new MessageList(parent, view.app, port, () => port.snapshot().context.path ?? '');
+  const list = new MessageList(parent, view.app, port, () => port.snapshot().context.path ?? '', view);
   view.addChild(list);
   return {
     dispose: () => {
@@ -23,6 +23,7 @@ function mountTranscript(parent: HTMLElement, view: ChatView, port: ChatControll
 }
 
 export class ChatView extends ItemView {
+  hoverPopover: HoverPopover | null = null;
   private parts: Part[] = [];
   private offStatus: (() => void) | null = null;
 

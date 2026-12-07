@@ -16,12 +16,12 @@ beforeEach(() => {
   port = new FakePort();
 });
 
-const list = (path = 'p.md'): MessageList => new MessageList(parent, fakeApp(), port, () => path);
+const list = (path = 'p.md'): MessageList => new MessageList(parent, fakeApp(), port, () => path, { hoverPopover: null });
 
 describe('MessageList', () => {
   it('streams an added assistant message and renders markdown on turn-ended with the send-time path', async () => {
     let path = 'send.md';
-    const l = new MessageList(parent, fakeApp(), port, () => path);
+    const l = new MessageList(parent, fakeApp(), port, () => path, { hoverPopover: null });
     port.events.emit({ type: 'message-added', message: assistant('m1') });
     path = 'drifted.md';
     for (let i = 0; i < 100; i++) port.events.emit({ type: 'text-delta', messageId: 'm1', delta: 'a' });

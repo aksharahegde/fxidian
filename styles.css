@@ -328,3 +328,9 @@
     animation: none;
   }
 }
+
+.fxidian-view .fxidian-blocked-remote {
+  color: var(--link-color);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}

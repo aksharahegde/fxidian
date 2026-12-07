@@ -1,9 +1,10 @@
-import { Component, MarkdownRenderer, Notice, type App } from 'obsidian';
+import { Component, MarkdownRenderer, Notice, type App, type HoverParent } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { ToolPillState, UiMessage } from '../chat/events';
 import { iconButton } from './dom';
 import { labelOf, selectionCallout } from './message-format';
 import { renderEndLine } from './message-end';
+import { neutralizeRemote, sanitizeMarkdown } from './safe-markdown';
 import { bindInternalLinks } from './message-links';
 import { ThinkingBlock } from './thinking-block';
 import { renderPill, updatePill } from './tool-pills';
@@ -20,6 +21,8 @@ export interface MessageBlockOptions {
   message: UiMessage;
   sourcePath: string;
   streaming: boolean;
+  hoverParent: HoverParent;
+  isLast: () => boolean;
 }
 
 export class MessageBlock extends Component {
@@ -30,6 +33,7 @@ export class MessageBlock extends Component {
   private readonly app: App;
   private readonly port: ChatControllerPort;
   private readonly sourcePath: string;
+  private readonly isLast: () => boolean;
   private current: Segment | null = null;
   private thinking: ThinkingBlock | null = null;
   private finished = false;
@@ -40,6 +44,7 @@ export class MessageBlock extends Component {
     this.app = opts.app;
     this.port = opts.port;
     this.sourcePath = opts.sourcePath;
+    this.isLast = opts.isLast;
     this.el = parent.createDiv({ cls: ['fxidian-message-block', `is-${m.role}`], attr: { 'data-message-id': m.id } });
     const row = this.el.createDiv({ cls: 'fxidian-message-label' });
     row.createSpan({ text: labelOf(m) });
@@ -47,7 +52,7 @@ export class MessageBlock extends Component {
       iconButton(row, 'copy', 'Copy', () => void this.copy()).addClass('fxidian-copy');
     }
     this.body = this.el.createDiv({ cls: 'fxidian-message-body' });
-    bindInternalLinks(this, this.el, this.app, this.sourcePath);
+    bindInternalLinks(this, this.el, this.app, this.sourcePath, opts.hoverParent);
     this.register(() => this.thinking?.dispose());
     this.populate(m, opts.streaming);
   }
@@ -87,7 +92,7 @@ export class MessageBlock extends Component {
     this.thinking?.collapse();
     this.current = null;
     await Promise.all(this.segments.map((s) => this.finishSegment(s)));
-    renderEndLine(this.body, this.port, outcome, error);
+    renderEndLine(this.body, this.port, this.isLast(), outcome, error);
   }
 
   private populate(m: UiMessage, streaming: boolean): void {
@@ -100,7 +105,7 @@ export class MessageBlock extends Component {
     }
     if (!streaming) {
       this.thinking?.collapse();
-      if (m.outcome) renderEndLine(this.body, this.port, m.outcome, m.error);
+      if (m.outcome) renderEndLine(this.body, this.port, this.isLast(), m.outcome, m.error);
     }
   }
 
@@ -124,7 +129,8 @@ export class MessageBlock extends Component {
   private async markdown(into: HTMLElement, md: string): Promise<void> {
     into.empty();
     try {
-      await MarkdownRenderer.render(this.app, md, into, this.sourcePath, this);
+      await MarkdownRenderer.render(this.app, sanitizeMarkdown(md), into, this.sourcePath, this);
+      neutralizeRemote(into);
     } catch (err) {
       console.error('fxidian: markdown render failed', err);
       into.setText(md);
@@ -133,7 +139,7 @@ export class MessageBlock extends Component {
 
   private async copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.segments.map((s) => s.raw).join(''));
+      await navigator.clipboard.writeText(this.segments.map((s) => s.raw).join('\n\n'));
       new Notice('Copied');
     } catch {
       new Notice('Copy failed');

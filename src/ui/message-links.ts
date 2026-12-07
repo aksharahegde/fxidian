@@ -1,4 +1,4 @@
-import { Keymap, type App, type Component } from 'obsidian';
+import { Keymap, type App, type Component, type HoverParent } from 'obsidian';
 
 function linkOf(evt: Event): { el: HTMLElement; href: string } | null {
   const el = (evt.target as HTMLElement | null)?.closest<HTMLElement>('a.internal-link');
@@ -6,8 +6,7 @@ function linkOf(evt: Event): { el: HTMLElement; href: string } | null {
   return el && href ? { el, href } : null;
 }
 
-export function bindInternalLinks(owner: Component, root: HTMLElement, app: App, sourcePath: string): void {
-  const hoverParent = { hoverPopover: null };
+export function bindInternalLinks(owner: Component, root: HTMLElement, app: App, sourcePath: string, hoverParent: HoverParent): void {
   owner.registerDomEvent(root, 'click', (evt) => {
     const link = linkOf(evt);
     if (!link) return;

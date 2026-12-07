@@ -7,6 +7,7 @@ import { assistant, fakeApp, openLinkText, pillState, trigger } from './message-
 
 let parent: HTMLElement;
 let port: FakePort;
+let last = true;
 const render = vi.spyOn(MarkdownRenderer, 'render');
 
 beforeEach(() => {
@@ -16,10 +17,11 @@ beforeEach(() => {
   openLinkText.mockClear();
   trigger.mockClear();
   noticeLog.length = 0;
+  last = true;
 });
 
 const block = (m: UiMessage = assistant(), streaming = true, path = 'a/b.md'): MessageBlock =>
-  new MessageBlock(parent, { app: fakeApp(), port, message: m, sourcePath: path, streaming });
+  new MessageBlock(parent, { app: fakeApp(), port, message: m, sourcePath: path, streaming, hoverParent: { hoverPopover: null }, isLast: () => last });
 
 describe('MessageBlock', () => {
   it('labels messages with role, model and time', () => {
@@ -92,6 +94,32 @@ describe('MessageBlock', () => {
     expect(line?.textContent).toContain('Model failed');
     parent.querySelector<HTMLElement>('.fxidian-retry')?.click();
     expect(port.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides Retry when the errored message is not the last', async () => {
+    last = false;
+    await block().finish('error', 'bad');
+    expect(parent.querySelector('.fxidian-end-line.is-error')?.textContent).toContain('bad');
+    expect(parent.querySelector('.fxidian-retry')).toBeNull();
+  });
+
+  it('joins segments with blank lines when copying', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const b = block();
+    b.appendText('one');
+    b.upsertTool(pillState('a'));
+    b.appendText('two');
+    parent.querySelector<HTMLElement>('.fxidian-copy')?.click();
+    await vi.waitFor(() => { expect(writeText).toHaveBeenCalledWith('one\n\ntwo'); });
+    vi.unstubAllGlobals();
+  });
+
+  it('sanitizes markdown before rendering', async () => {
+    const b = block();
+    b.appendText('```dataviewjs\nx\n```');
+    await b.finish('complete');
+    expect(render.mock.calls[0]?.[1]).toBe('```text\nx\n```');
   });
 
   it('renders loaded messages as markdown immediately, with selection callout', () => {
