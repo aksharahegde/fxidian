@@ -11,7 +11,7 @@ export default tseslint.config(
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      'no-restricted-imports': ['error', { paths: [{ name: 'libfx', message: 'Import libfx only in src/backend/libfx-backend.ts.' }] }],
+      'no-restricted-imports': ['error', { paths: [{ name: 'libfx', message: 'Import libfx only in src/backend/libfx-backend.ts and src/backend/engine-options.ts.' }] }],
     },
   },
   {
