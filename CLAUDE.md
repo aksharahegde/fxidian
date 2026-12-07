@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Pre-code. The repo holds only `docs/PLAN.md`, the source of truth for scope, architecture, and phases. Read it before starting any phase. `docs/*.pdf` (the original Gemini transcript) is gitignored and contains libfx API calls that do not exist; PLAN.md section 1 lists the corrections.
+Phase 1 scaffold done. `docs/PLAN.md` is the source of truth for scope, architecture, and phases; read it before starting any phase. `docs/*.pdf` (the original Gemini transcript) is gitignored and contains libfx API calls that do not exist; PLAN.md section 1 lists the corrections.
 
 ## Project
 
@@ -14,7 +14,11 @@ Out of scope: history sync, encryption, multiple providers, terminal (`fx-term.w
 
 ## Commands
 
-None exist yet. Phase 1 sets up TS strict, esbuild, eslint, vitest. Exit criterion: `npm run build` emits `main.js`, `manifest.json`, `styles.css`, `fx-core.wasm` (esbuild copies `node_modules/libfx/fx-core.wasm`). Update this section with real commands once `package.json` exists.
+- `npm run build`: `tsc --noEmit` then esbuild production bundle; emits `main.js` and copies `node_modules/libfx/fx-core.wasm` to `fx-core.wasm`.
+- `npm run dev`: esbuild watch.
+- `npm run typecheck`: `tsc --noEmit`.
+- `npm run lint`: `eslint .`.
+- `npm test`: `vitest run`.
 
 ## Architecture rules (non-obvious, from PLAN.md)
 

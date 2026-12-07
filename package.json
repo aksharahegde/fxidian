@@ -1,0 +1,36 @@
+{
+  "name": "fxidian",
+  "version": "0.0.0",
+  "main": "main.js",
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aksharahegde/fxidian.git"
+  },
+  "author": "fxidian",
+  "license": "MIT",
+  "dependencies": {
+    "libfx": "0.0.18",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.11",
+    "builtin-modules": "5.5.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "jsdom": "31.0.1",
+    "obsidian": "1.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  },
+  "private": true
+}
