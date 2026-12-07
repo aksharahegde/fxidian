@@ -24,6 +24,7 @@ export class TFolder {
 }
 
 class FakeVault {
+  configDir = '.obsidian';
   adapter: FakeAdapter;
   constructor(private s: Store) {
     this.adapter = new FakeAdapter(s);
