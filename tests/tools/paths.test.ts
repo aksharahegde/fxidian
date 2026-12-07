@@ -13,6 +13,9 @@ describe('checkNotePath', () => {
     ['fxidian-chats/c.md', 'Chat history files are off limits.'],
     ['FXIDIAN-CHATS/c.md', 'Chat history files are off limits.'],
     ['a.txt', 'Only .md notes are supported.'],
+    ['././.obsidian/x.md', 'The .obsidian folder is off limits.'],
+    ['././fxidian-chats/c.md', 'Chat history files are off limits.'],
+    ['.OBSIDIAN/x.md', 'The .obsidian folder is off limits.'],
   ];
 
   it.each(rejected)('rejects %j', (raw, error) => {
@@ -21,6 +24,18 @@ describe('checkNotePath', () => {
 
   it('normalizes separators and leading ./', () => {
     expect(checkNotePath('./Projects\\a.md', CHAT)).toEqual({ ok: true, path: 'Projects/a.md' });
+  });
+
+  it('collapses dot and empty segments', () => {
+    expect(checkNotePath('a/./b.md', CHAT)).toEqual({ ok: true, path: 'a/b.md' });
+    expect(checkNotePath('a//b.md', CHAT)).toEqual({ ok: true, path: 'a/b.md' });
+  });
+
+  it('matches a chat folder setting with surrounding spaces', () => {
+    expect(checkNotePath('fxidian-chats/c.md', ' fxidian-chats ')).toEqual({
+      ok: false,
+      error: 'Chat history files are off limits.',
+    });
   });
 
   it('allows a sibling folder sharing the chat folder prefix', () => {

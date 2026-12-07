@@ -1,7 +1,13 @@
 export type PathResult = { ok: true; path: string } | { ok: false; error: string };
 
-const normalizeFolder = (folder: string): string =>
-  folder.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '').toLowerCase();
+const toSegments = (value: string): string[] =>
+  value
+    .trim()
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment !== '' && segment !== '.');
+
+const normalizeFolder = (folder: string): string => toSegments(folder).join('/').toLowerCase();
 
 export function isInFolder(path: string, folder: string): boolean {
   const base = normalizeFolder(folder);
@@ -11,12 +17,14 @@ export function isInFolder(path: string, folder: string): boolean {
 }
 
 export function checkNotePath(raw: string, chatFolder: string): PathResult {
-  const path = raw.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+  const slashed = raw.trim().replace(/\\/g, '/');
+  const segments = toSegments(slashed);
+  const path = segments.join('/');
   if (!path) return { ok: false, error: 'Path must not be empty.' };
-  if (path.startsWith('/') || /^[a-zA-Z]:/.test(path)) {
+  if (slashed.startsWith('/') || /^[a-zA-Z]:/.test(slashed)) {
     return { ok: false, error: 'Use a vault-relative path.' };
   }
-  if (path.split('/').includes('..')) {
+  if (segments.includes('..')) {
     return { ok: false, error: 'Path must not contain "..".' };
   }
   if (isInFolder(path, '.obsidian')) {
