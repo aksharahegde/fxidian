@@ -111,7 +111,7 @@ test('collapsed row expands in place', async () => {
   await tick();
   const collapsed = document.body.querySelectorAll<HTMLElement>('.fxidian-diff-collapsed');
   expect(collapsed.length).toBeGreaterThan(0);
-  expect(collapsed[0]?.textContent).toMatch(/^\S \d+ unchanged lines$/);
+  expect(collapsed[0]?.textContent).toBe('\u{22ef} 12 unchanged lines');
   const rowsBefore = document.body.querySelectorAll('.fxidian-diff-row').length;
   collapsed[0]?.click();
   expect(document.body.querySelectorAll('.fxidian-diff-collapsed').length).toBe(collapsed.length - 1);
@@ -142,4 +142,84 @@ test('Apply has focus after open', async () => {
   expect(document.activeElement).toBe(button('Apply'));
   button('Reject').click();
   await p;
+});
+
+test('truncated row is plain text and non-interactive', async () => {
+  const after = Array.from({ length: 2500 }, (_, i) => `n${String(i)}`).join('\n');
+  const p = createModalPrompt(app)(req({ before: '', after }));
+  await tick();
+  const cap = document.body.querySelector<HTMLElement>('.fxidian-diff-truncated');
+  expect(cap?.textContent).toBe('Diff truncated, 500 more lines');
+  expect(cap?.getAttribute('role')).toBeNull();
+  expect(cap?.getAttribute('tabindex')).toBeNull();
+  const rows = document.body.querySelectorAll('.fxidian-diff-row').length;
+  cap?.click();
+  cap?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(document.body.querySelectorAll('.fxidian-diff-row').length).toBe(rows);
+  button('Reject').click();
+  await p;
+});
+
+test('Enter with Reject focused never approves', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  button('Reject').focus();
+  scopeOf(0).trigger('Enter');
+  expect(modals()).toHaveLength(1);
+  button('Reject').click();
+  expect(await p).toEqual({ approved: false, autoApplyRest: false });
+});
+
+test('Enter with checkbox focused does not decide', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  document.body.querySelector<HTMLElement>('input[type=checkbox]')?.focus();
+  scopeOf(0).trigger('Enter');
+  expect(modals()).toHaveLength(1);
+  button('Reject').click();
+  await p;
+});
+
+test('Enter with Apply focused approves', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  button('Apply').focus();
+  scopeOf(0).trigger('Enter');
+  expect(await p).toEqual({ approved: true, autoApplyRest: false });
+});
+
+const bigReq = (): ApprovalRequest => {
+  const lines = Array.from({ length: 30 }, (_, i) => `line${String(i)}`);
+  return req({ before: lines.join('\n'), after: [...lines.slice(0, 15), 'changed', ...lines.slice(16)].join('\n') });
+};
+
+test.each(['Enter', ' '])('key %j on collapsed row expands without deciding', async (key) => {
+  const p = createModalPrompt(app)(bigReq());
+  await tick();
+  const row = document.body.querySelector<HTMLElement>('.fxidian-diff-collapsed');
+  const count = document.body.querySelectorAll('.fxidian-diff-collapsed').length;
+  row?.focus();
+  scopeOf(0).trigger('Enter');
+  row?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  expect(document.body.querySelectorAll('.fxidian-diff-collapsed').length).toBe(count - 1);
+  expect(modals()).toHaveLength(1);
+  button('Reject').click();
+  await p;
+});
+
+test('diff failure shows error, disables Apply, keeps Reject and queue moving', async () => {
+  const prompt = createModalPrompt(app);
+  const first = prompt({ ...req(), before: undefined as unknown as string });
+  const second = prompt(req({ path: 'two.md' }));
+  await tick();
+  expect(document.body.querySelector('.fxidian-diff-error')?.textContent).toContain('Could not render diff');
+  expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
+  scopeOf(0).trigger('Enter');
+  expect(modals()).toHaveLength(1);
+  button('Reject').click();
+  expect(await first).toEqual({ approved: false, autoApplyRest: false });
+  await tick();
+  expect(title()).toBe('Edit two.md');
+  button('Reject').click();
+  await second;
 });

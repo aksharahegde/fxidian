@@ -7,6 +7,7 @@ import { renderDiff } from './diff-view';
 class DiffModal extends Modal {
   private decided = false;
   private autoApplyRest = false;
+  private applyBtn: HTMLElement | null = null;
 
   constructor(
     app: App,
@@ -15,6 +16,7 @@ class DiffModal extends Modal {
   ) {
     super(app);
     this.scope.register([], 'Enter', () => {
+      if (!this.enterTargetsApply()) return true;
       this.decide(true);
       return false;
     });
@@ -28,10 +30,16 @@ class DiffModal extends Modal {
     const { req, contentEl } = this;
     this.modalEl.addClass('fxidian-diff-modal');
     this.titleEl.setText(`${req.tool === 'create_note' ? 'Create' : 'Edit'} ${req.path}`);
-    const model = buildDiff(req.before, req.after);
     contentEl.empty();
-    contentEl.createDiv({ cls: 'fxidian-diff-stats', text: `+${String(model.added)} \u{2212}${String(model.removed)}` });
-    renderDiff(contentEl.createDiv({ cls: 'fxidian-diff-body' }), model);
+    let failure: string | null = null;
+    try {
+      const model = buildDiff(req.before, req.after);
+      contentEl.createDiv({ cls: 'fxidian-diff-stats', text: `+${String(model.added)} \u{2212}${String(model.removed)}` });
+      renderDiff(contentEl.createDiv({ cls: 'fxidian-diff-body' }), model);
+    } catch (err) {
+      failure = err instanceof Error ? err.message : String(err);
+      contentEl.createDiv({ cls: 'fxidian-diff-error', text: `Could not render diff: ${failure}` });
+    }
 
     const label = contentEl.createEl('label', { cls: 'fxidian-diff-auto' });
     const box = label.createEl('input', { attr: { type: 'checkbox' } });
@@ -46,6 +54,8 @@ class DiffModal extends Modal {
       this.decide(false);
     });
     const apply = buttons.createEl('button', { cls: 'mod-cta', text: 'Apply' });
+    this.applyBtn = apply;
+    if (failure !== null) apply.disabled = true;
     apply.addEventListener('click', () => {
       this.decide(true);
     });
@@ -54,6 +64,12 @@ class DiffModal extends Modal {
 
   override onClose(): void {
     this.decide(false);
+  }
+
+  private enterTargetsApply(): boolean {
+    const active = document.activeElement;
+    if (this.applyBtn === null || (this.applyBtn as HTMLButtonElement).disabled) return false;
+    return active === this.applyBtn || active === this.modalEl || active === this.contentEl || active === document.body;
   }
 
   private decide(approved: boolean): void {

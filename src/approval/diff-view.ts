@@ -54,7 +54,10 @@ export function renderDiff(parent: HTMLElement, model: DiffModel): void {
   const last = model.rows.length - 1;
   model.rows.forEach((row, i) => {
     if (row.kind === 'collapsed' && model.truncatedLines > 0 && i === last) {
-      renderCollapsed(parent, row, `Diff truncated, ${String(model.truncatedLines)} more lines`, null);
+      parent.createDiv({
+        cls: 'fxidian-diff-row fxidian-diff-truncated',
+        text: `Diff truncated, ${String(model.truncatedLines)} more lines`,
+      });
     } else {
       renderRow(parent, row, null);
     }
