@@ -16,6 +16,7 @@
   "author": "fxidian",
   "license": "MIT",
   "dependencies": {
+    "diff": "9.0.0",
     "libfx": "0.0.18",
     "zod": "4.6.7"
   },
