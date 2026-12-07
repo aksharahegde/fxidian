@@ -1,6 +1,6 @@
 import esbuild from 'esbuild';
 import builtins from 'builtin-modules';
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, existsSync } from 'node:fs';
 
 const production = process.argv[2] === 'production';
 
@@ -18,7 +18,12 @@ const options = {
   logLevel: 'info',
 };
 
-copyFileSync('node_modules/libfx/fx-core.wasm', 'fx-core.wasm');
+const wasmSource = 'node_modules/libfx/fx-core.wasm';
+if (!existsSync(wasmSource)) {
+  console.error(`Missing ${wasmSource}. Run npm install first.`);
+  process.exit(1);
+}
+copyFileSync(wasmSource, 'fx-core.wasm');
 
 if (production) {
   await esbuild.build(options);
