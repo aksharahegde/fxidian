@@ -12,7 +12,7 @@ const MAX_CONTENT = 20_000;
 const MAX_RESULTS = 10;
 const MAX_HEADINGS = 3;
 
-type ErrorResult = { error: string };
+export type ErrorResult = { error: string };
 
 async function readGuarded(deps: ToolDeps, raw: string): Promise<ErrorResult | object> {
   const { app, settings } = deps;
@@ -25,12 +25,12 @@ async function readGuarded(deps: ToolDeps, raw: string): Promise<ErrorResult | o
   return { path: checked.path, content: content.slice(0, MAX_CONTENT), truncated: true };
 }
 
-function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.infer<S> | ErrorResult {
+export function parseInput<S extends z.ZodType>(schema: S, input: unknown): z.infer<S> | ErrorResult {
   const parsed = schema.safeParse(input);
   return parsed.success ? parsed.data : { error: 'Invalid input: ' + parsed.error.message };
 }
 
-const isError = (value: unknown): value is ErrorResult =>
+export const isError = (value: unknown): value is ErrorResult =>
   typeof value === 'object' && value !== null && 'error' in value;
 
 function search(deps: ToolDeps, query: string): object {

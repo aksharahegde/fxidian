@@ -14,3 +14,9 @@ export interface ApprovalDecision {
 export interface Approver {
   confirm(req: ApprovalRequest): Promise<ApprovalDecision>;
 }
+
+export class AutoApprover implements Approver {
+  confirm(): Promise<ApprovalDecision> {
+    return Promise.resolve({ approved: true, autoApplyRest: false });
+  }
+}
