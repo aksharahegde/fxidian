@@ -39,5 +39,6 @@ export { createFakeApp, TFile, TFolder } from './fake-app';
 export { Component, Events, Keymap, MarkdownRenderer, setIcon, setTooltip } from './obsidian-ui';
 export type { EventRef } from './obsidian-ui';
 export { FuzzySuggestModal, Modal, Scope } from './obsidian-modal';
+export { ItemView, WorkspaceLeaf } from './obsidian-view';
 export { ButtonComponent, DropdownComponent, ToggleComponent } from './obsidian-controls';
 

@@ -80,3 +80,78 @@
   gap: var(--size-4-2);
   margin-top: var(--size-4-3);
 }
+
+.fxidian-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--size-4-2);
+  gap: var(--size-4-2);
+  color: var(--text-normal);
+}
+
+.fxidian-view .fxidian-muted {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-view .fxidian-disabled {
+  margin: auto;
+  max-width: 28em;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.fxidian-view .fxidian-header-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+}
+
+.fxidian-view .fxidian-model-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.fxidian-view .fxidian-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: var(--size-2-1) var(--size-4-2);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-view .fxidian-chip-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.fxidian-view .fxidian-chip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  height: auto;
+  color: var(--text-normal);
+  cursor: pointer;
+}
+
+.fxidian-view .fxidian-chip.is-excluded .fxidian-chip-name {
+  color: var(--text-faint);
+  text-decoration: line-through;
+}
+
+.fxidian-view .fxidian-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
