@@ -155,3 +155,176 @@
   min-height: 0;
   overflow-y: auto;
 }
+
+.fxidian-view .fxidian-messages-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fxidian-view .fxidian-jump {
+  position: absolute;
+  bottom: var(--size-4-2);
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-radius: var(--radius-m);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-view .fxidian-jump[hidden] {
+  display: none;
+}
+
+.fxidian-view .fxidian-message-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  margin-bottom: var(--size-4-3);
+}
+
+.fxidian-view .fxidian-message-block.is-user {
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+  padding: var(--size-4-2);
+}
+
+.fxidian-view .fxidian-message-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.fxidian-view .fxidian-copy {
+  opacity: 0;
+}
+
+.fxidian-view .fxidian-message-block:hover .fxidian-copy,
+.fxidian-view .fxidian-copy:focus-visible {
+  opacity: 1;
+}
+
+.fxidian-view .fxidian-message-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  min-width: 0;
+}
+
+.fxidian-view .fxidian-streaming {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-text);
+}
+
+.fxidian-view .fxidian-thinking-summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-view .fxidian-thinking-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  padding-top: var(--size-4-1);
+}
+
+.fxidian-view .fxidian-end-line {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-view .fxidian-end-line.is-error {
+  color: var(--text-error);
+}
+
+.fxidian-view .fxidian-pill {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-width: 100%;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-view .fxidian-pill-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding: var(--size-2-1) var(--size-4-2);
+  cursor: pointer;
+}
+
+.fxidian-view .fxidian-pill-head:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.fxidian-view .fxidian-pill-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.fxidian-view .fxidian-pill[data-status="awaiting-approval"] .fxidian-pill-icon {
+  color: var(--text-warning);
+}
+
+.fxidian-view .fxidian-pill[data-status="done"] .fxidian-pill-icon,
+.fxidian-view .fxidian-pill[data-status="applied"] .fxidian-pill-icon {
+  color: var(--text-success);
+}
+
+.fxidian-view .fxidian-pill[data-status="error"] .fxidian-pill-icon {
+  color: var(--text-error);
+}
+
+.fxidian-view .fxidian-pill-target,
+.fxidian-view .fxidian-pill-outcome {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fxidian-view .fxidian-pill-details {
+  padding: var(--size-2-1) var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.fxidian-view .fxidian-pill-details[hidden] {
+  display: none;
+}
+
+.fxidian-view .fxidian-pill-error {
+  color: var(--text-error);
+}
+
+.fxidian-view .fxidian-pill .is-spinning {
+  animation: fxidian-spin 1s linear infinite;
+}
+
+@keyframes fxidian-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fxidian-view .fxidian-pill .is-spinning {
+    animation: none;
+  }
+}

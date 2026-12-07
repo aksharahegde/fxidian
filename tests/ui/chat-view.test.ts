@@ -25,9 +25,9 @@ describe('ChatView', () => {
     const view = new ChatView(leaf(), port, () => undefined);
     await view.onOpen();
     const block = view.contentEl.querySelector('[data-message-id="m1"]') as HTMLElement;
-    expect(block.textContent).toBe('Hel');
+    expect(block.querySelector('.fxidian-streaming')?.textContent).toBe('Hel');
     port.events.emit({ type: 'text-delta', messageId: 'm1', delta: 'lo' });
-    expect(block.textContent).toBe('Hello');
+    expect(block.querySelector('.fxidian-streaming')?.textContent).toBe('Hello');
   });
   it('close does not stop the turn and leaves no listeners', async () => {
     const port = new FakePort({ status: 'generating' });
