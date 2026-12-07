@@ -36,4 +36,8 @@ export const parseYaml = (s: string): unknown => parse(s) as unknown;
 export const stringifyYaml = (o: unknown): string => stringify(o);
 
 export { createFakeApp, TFile, TFolder } from './fake-app';
+export { Component, Events, Keymap, MarkdownRenderer, setIcon, setTooltip } from './obsidian-ui';
+export type { EventRef } from './obsidian-ui';
+export { FuzzySuggestModal, Modal, Scope } from './obsidian-modal';
+export { ButtonComponent, DropdownComponent, ToggleComponent } from './obsidian-controls';
 
