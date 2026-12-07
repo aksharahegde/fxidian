@@ -22,6 +22,12 @@ export class VaultChatStore implements ChatStore {
     return this.app.metadataCache.getFileCache(file)?.frontmatter;
   }
 
+  private idOf(file: TFile): string | undefined {
+    const id = this.frontmatter(file)?.id;
+    if (typeof id === 'string') return id;
+    return typeof id === 'number' ? String(id) : undefined;
+  }
+
   private chatFiles(): TFile[] {
     const prefix = this.settings().chatFolder + '/';
     const files = this.app.vault.getMarkdownFiles().filter((f) => this.frontmatter(f)?.fxidian === 'chat');
@@ -34,10 +40,10 @@ export class VaultChatStore implements ChatStore {
     const file = hinted === undefined ? null : this.app.vault.getFileByPath(hinted);
     if (file !== null) {
       const fm = this.frontmatter(file);
-      if (fm === undefined || fm.id === id) return file;
+      if (fm === undefined || this.idOf(file) === id) return file;
     }
     this.known.delete(id);
-    const found = this.chatFiles().find((f) => this.frontmatter(f)?.id === id) ?? null;
+    const found = this.chatFiles().find((f) => this.idOf(f) === id) ?? null;
     if (found !== null) this.known.set(id, found.path);
     return found;
   }
@@ -60,9 +66,8 @@ export class VaultChatStore implements ChatStore {
   }
 
   private broken(file: TFile): ChatSummary {
-    const id = this.frontmatter(file)?.id;
     return {
-      id: typeof id === 'string' ? id : file.path,
+      id: this.idOf(file) ?? file.path,
       title: file.basename,
       model: '',
       updated: new Date(file.stat.mtime),
@@ -100,7 +105,7 @@ export class VaultChatStore implements ChatStore {
   }
 
   async remove(id: string): Promise<void> {
-    const file = this.findFile(id);
+    const file = this.findFile(id) ?? this.chatFiles().find((f) => f.path === id) ?? null;
     if (file !== null) await this.app.fileManager.trashFile(file);
     this.known.delete(id);
     await this.sidecars.remove(id);
@@ -119,11 +124,12 @@ export class VaultChatStore implements ChatStore {
       : { kind: 'checkpoint', bytes, fallback: chat.messages };
   }
 
+  /** Call only after workspace.onLayoutReady and metadataCache "resolved"; an incomplete cache would delete live sidecars. */
   async pruneOrphans(): Promise<number> {
     const live = new Set<string>();
     for (const file of this.chatFiles()) {
-      const id = this.frontmatter(file)?.id;
-      if (typeof id === 'string') live.add(id);
+      const id = this.idOf(file);
+      if (id !== undefined) live.add(id);
     }
     const orphans = (await this.sidecars.ids()).filter((id) => !live.has(id));
     for (const id of orphans) await this.sidecars.remove(id);

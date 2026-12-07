@@ -125,6 +125,32 @@ describe('seedFor and sidecars', () => {
     expect(await app.vault.adapter.exists(`${PLUGIN}/checkpoints/a1.bin`)).toBe(false);
   });
 
+  it('keeps the sidecar of a chat moved to another folder', async () => {
+    await store.save(chat('a1', at(10)));
+    await store.writeCheckpoint('a1', BYTES);
+    await app.vault.rename(md()[0] as TFile, 'Archive/old.md');
+    expect(await store.pruneOrphans()).toBe(0);
+    expect(await app.vault.adapter.exists(`${PLUGIN}/checkpoints/a1.bin`)).toBe(true);
+  });
+
+  it('treats a numeric frontmatter id as its string form', async () => {
+    await app.vault.create('Archive/n.md', '---\nfxidian: chat\nid: 123\n---\nbody');
+    await store.writeCheckpoint('123', BYTES);
+    expect(await store.pruneOrphans()).toBe(0);
+    expect((await store.list())[0]?.id).toBe('123');
+    await store.remove('123');
+    expect(md()).toHaveLength(0);
+    expect(await app.vault.adapter.exists(`${PLUGIN}/checkpoints/123.bin`)).toBe(false);
+  });
+
+  it('removes an unreadable chat by its listed path id', async () => {
+    await app.vault.create('Elsewhere/Broken.md', '---\nfxidian: chat\n---\ngarbage');
+    const [entry] = await store.list();
+    expect(entry).toMatchObject({ id: 'Elsewhere/Broken.md', readable: false });
+    await store.remove('Elsewhere/Broken.md');
+    expect(md()).toHaveLength(0);
+  });
+
   it('rejects unsafe ids for sidecars', async () => {
     await expect(store.writeCheckpoint('../x', BYTES)).rejects.toThrow('Invalid chat id');
   });

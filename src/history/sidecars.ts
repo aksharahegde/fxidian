@@ -36,6 +36,7 @@ export class Sidecars {
   }
 
   async remove(id: string): Promise<void> {
+    if (!SAFE_ID.test(id)) return;
     const path = this.path(id);
     if (await this.adapter.exists(path)) await this.adapter.remove(path);
   }
