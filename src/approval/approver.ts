@@ -21,14 +21,14 @@ export class SessionApprover implements Approver {
   constructor(
     private readonly modal: (req: ApprovalRequest) => Promise<ApprovalDecision>,
     private readonly isGlobalAutoApply: () => boolean,
-    private readonly onPrompt?: (req: ApprovalRequest) => void,
+    private readonly onPrompt: (req: ApprovalRequest) => void,
   ) {}
 
   async confirm(req: ApprovalRequest): Promise<ApprovalDecision> {
     if (this.isGlobalAutoApply() || this.sessionAuto) {
       return { approved: true, autoApplyRest: false };
     }
-    this.onPrompt?.(req);
+    this.onPrompt(req);
     const decision = await this.modal(req);
     if (decision.approved && decision.autoApplyRest) this.sessionAuto = true;
     return decision;

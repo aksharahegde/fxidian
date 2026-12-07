@@ -44,6 +44,7 @@ async function editNote(deps: ToolDeps, input: unknown, executionId: string): Pr
   const file = app.vault.getFileByPath(checked.path);
   if (!file) return { error: 'Note not found: ' + checked.path };
   if (isChatLog(app, file)) return { error: CHAT_OFF_LIMITS };
+  let approved = false;
   try {
     const before = await app.vault.read(file);
     const result = applyEdits(before, args.edits);
@@ -59,10 +60,15 @@ async function editNote(deps: ToolDeps, input: unknown, executionId: string): Pr
       deps.reporter.report({ callId: executionId, name: 'edit_note', outcome: 'rejected' });
       return { rejected: true };
     }
-    if (!(await commitEdit(deps, file, before, result.after))) return { error: CONFLICT };
+    approved = true;
+    if (!(await commitEdit(deps, file, before, result.after))) {
+      deps.reporter.report({ callId: executionId, name: 'edit_note', outcome: 'failed' });
+      return { error: CONFLICT };
+    }
     deps.reporter.report({ callId: executionId, name: 'edit_note', outcome: 'applied' });
     return { ok: true, path: checked.path };
   } catch (err) {
+    if (approved) deps.reporter.report({ callId: executionId, name: 'edit_note', outcome: 'failed' });
     return { error: message(err) };
   }
 }
@@ -77,6 +83,7 @@ async function createNote(deps: ToolDeps, input: unknown, executionId: string): 
   if (app.vault.getAbstractFileByPath(checked.path)) {
     return { error: 'A note already exists at ' + checked.path + '.' };
   }
+  let approved = false;
   try {
     const decision = await deps.approver.confirm({
       tool: 'create_note',
@@ -89,12 +96,14 @@ async function createNote(deps: ToolDeps, input: unknown, executionId: string): 
       deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'rejected' });
       return { rejected: true };
     }
+    approved = true;
     await ensureFolders(deps, checked.path);
     const file = await app.vault.create(checked.path, args.content);
     await app.workspace.getLeaf('tab').openFile(file, { active: false });
     deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'applied' });
     return { ok: true, path: checked.path };
   } catch (err) {
+    if (approved) deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'failed' });
     return { error: message(err) };
   }
 }

@@ -29,6 +29,29 @@ function setup(files: Record<string, string>, confirm?: (req: ApprovalRequest) =
   return { app, turn, run, seen, read, events };
 }
 
+function setupSession(files: Record<string, string>, beforeCommit: () => Promise<void> = () => Promise.resolve()) {
+  const app = createFakeApp(files);
+  const events: ToolOutcomeEvent[] = [];
+  const reporter: ToolOutcomeReporter = { report: (e) => events.push(e) };
+  const approver = new SessionApprover(
+    async () => {
+      await beforeCommit();
+      return { approved: true, autoApplyRest: false };
+    },
+    () => false,
+    (req) => {
+      reporter.report({ callId: req.callId, name: req.tool, outcome: 'awaiting-approval' });
+    },
+  );
+  const tools = writeTools({ app, approver, settings: () => parseSettings({}), turn: new TurnRef(), reporter });
+  const run = (name: string, input: unknown): Promise<unknown> => {
+    const tool = tools.find((t) => t.name === name);
+    if (!tool) throw new Error('missing tool');
+    return tool.execute(input, { signal: new AbortController().signal, executionId: 'call-1' });
+  };
+  return { app, run, events };
+}
+
 const edit = { edits: [{ find: 'old', replace: 'new' }] };
 
 describe('edit_note', () => {
@@ -84,6 +107,14 @@ describe('edit_note', () => {
     expect(await read('A.md')).toBe('new');
   });
 
+  it('reports failed after approval when the note changed', async () => {
+    const { app, run, events } = setupSession({ 'A.md': 'old' }, async () => {
+      await app.vault.adapter.write('A.md', 'user version');
+    });
+    await run('edit_note', { path: 'A.md', ...edit });
+    expect(events.map((e) => e.outcome)).toEqual(['awaiting-approval', 'failed']);
+  });
+
   it('detects a change made while waiting for approval', async () => {
     const { app, run, read } = setup({ 'A.md': 'old' }, async () => {
       await app.vault.adapter.write('A.md', 'user version');
@@ -122,6 +153,13 @@ describe('edit_note', () => {
 });
 
 describe('create_note', () => {
+  it('reports failed when creation throws after approval', async () => {
+    const { app, run, events } = setupSession({});
+    app.vault.create = () => Promise.reject(new Error('disk full'));
+    expect(await run('create_note', { path: 'Idea.md', content: 'hi' })).toEqual({ error: 'disk full' });
+    expect(events.map((e) => e.outcome)).toEqual(['awaiting-approval', 'failed']);
+  });
+
   it('places bare names in the brainstorm folder and refuses duplicates', async () => {
     const { app, run, read, events } = setup({});
     expect(await run('create_note', { path: 'Idea.md', content: 'hi' })).toEqual({ ok: true, path: 'Brainstorm/Idea.md' });

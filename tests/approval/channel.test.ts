@@ -5,6 +5,8 @@ import { ApprovalChannel } from '../../src/approval/channel';
 
 const req: ApprovalRequest = { tool: 'edit_note', path: 'A.md', before: 'a', after: 'b', callId: 'c1' };
 
+const noop = (): void => undefined;
+
 function modalReturning(decision: ApprovalDecision) {
   return vi.fn<(req: ApprovalRequest) => Promise<ApprovalDecision>>(() => Promise.resolve(decision));
 }
@@ -51,14 +53,16 @@ describe('SessionApprover', () => {
       order.push('modal');
       return Promise.resolve({ approved: true, autoApplyRest: false });
     });
-    const approver = new SessionApprover(modal, () => false, () => order.push('prompt'));
+    const approver = new SessionApprover(modal, () => false, () => {
+      order.push('prompt');
+    });
     await approver.confirm(req);
     expect(order).toEqual(['prompt', 'modal']);
   });
 
   it('auto-applies the rest of the session until reset', async () => {
     const modal = modalReturning({ approved: true, autoApplyRest: true });
-    const approver = new SessionApprover(modal, () => false);
+    const approver = new SessionApprover(modal, () => false, noop);
     await approver.confirm(req);
     expect(await approver.confirm(req)).toEqual({ approved: true, autoApplyRest: false });
     expect(modal).toHaveBeenCalledTimes(1);
@@ -69,7 +73,7 @@ describe('SessionApprover', () => {
 
   it('does not enable session auto-apply when rejected', async () => {
     const modal = modalReturning({ approved: false, autoApplyRest: true });
-    const approver = new SessionApprover(modal, () => false);
+    const approver = new SessionApprover(modal, () => false, noop);
     await approver.confirm(req);
     await approver.confirm(req);
     expect(modal).toHaveBeenCalledTimes(2);

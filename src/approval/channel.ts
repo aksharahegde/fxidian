@@ -1,6 +1,6 @@
 import type { ToolName } from '../tools/names';
 
-export type ToolOutcome = 'awaiting-approval' | 'applied' | 'rejected';
+export type ToolOutcome = 'awaiting-approval' | 'applied' | 'rejected' | 'failed';
 
 export interface ToolOutcomeEvent {
   callId: string | null;
