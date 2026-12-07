@@ -25,6 +25,7 @@ export interface StoredChat {
   updated: Date;
   context: string | null;
   messages: StoredMessage[];
+  extra?: { frontmatter: Record<string, unknown>; preamble: string };
 }
 
 export interface ChatStore {

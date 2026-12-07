@@ -42,6 +42,55 @@ describe('serializeChat/parseChat', () => {
     expect(parsed).toEqual({ ok: true, chat: c });
   });
 
+  it('preserves extra frontmatter, user tags and preamble', () => {
+    const original = [
+      '---',
+      'fxidian: chat',
+      'id: abc-123',
+      'title: T',
+      'model: llama3',
+      'created: 2026-12-07T03:30:00.000Z',
+      'updated: 2026-12-07T04:30:00.000Z',
+      'context: null',
+      'aliases: [Plan chat]',
+      'tags: [work, fxidian-chat, q4]',
+      'cssclasses: wide',
+      '---',
+      '',
+      'My hand-written intro.',
+      '',
+      'Second paragraph.',
+      '',
+      '## User · 09:01',
+      '',
+      'hi',
+      '',
+      '',
+    ].join('\n');
+    const parsed = parseChat(original);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.chat.extra?.preamble).toBe('My hand-written intro.\n\nSecond paragraph.');
+    expect(parsed.chat.extra?.frontmatter).toEqual({
+      aliases: ['Plan chat'],
+      cssclasses: 'wide',
+      tags: ['work', 'fxidian-chat', 'q4'],
+    });
+    const again = serializeChat({ ...parsed.chat, messages: [...parsed.chat.messages] });
+    const reparsed = parseChat(again);
+    expect(reparsed).toEqual({ ok: true, chat: parsed.chat });
+    expect(again).toContain('aliases:');
+    expect(again).toContain('My hand-written intro.\n\nSecond paragraph.\n\n## User');
+    expect(again.indexOf('tags:')).toBeLessThan(again.indexOf('aliases:'));
+  });
+
+  it('adds the chat tag once and appends it after user tags', () => {
+    const base = chat([]);
+    const out = serializeChat({ ...base, extra: { frontmatter: { tags: ['a', 'fxidian-chat', 'a'] }, preamble: '' } });
+    expect(out).toMatch(/tags:\n {2}- a\n {2}- fxidian-chat\n/);
+    const added = serializeChat({ ...base, extra: { frontmatter: { tags: ['b'] }, preamble: '' } });
+    expect(added).toMatch(/tags:\n {2}- b\n {2}- fxidian-chat\n/);
+  });
+
   it('round-trips bodies that look like headings', () => {
     const texts = ['## User · 12:00', '\\## Assistant · m · 1:00', '\\\\## User · x', 'a\n## User · 12:00\nb\n\n'];
     const c = chat(

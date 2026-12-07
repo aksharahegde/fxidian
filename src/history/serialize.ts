@@ -25,14 +25,18 @@ function assistantBody(m: StoredMessage): string {
 }
 
 export function serializeChat(chat: StoredChat): string {
-  const head = buildFrontmatter({
-    id: chat.id,
-    title: chat.title,
-    model: chat.model,
-    created: chat.created.toISOString(),
-    updated: chat.updated.toISOString(),
-    context: chat.context === null ? null : `[[${stripMd(chat.context)}]]`,
-  });
+  const head = buildFrontmatter(
+    {
+      id: chat.id,
+      title: chat.title,
+      model: chat.model,
+      created: chat.created.toISOString(),
+      updated: chat.updated.toISOString(),
+      context: chat.context === null ? null : `[[${stripMd(chat.context)}]]`,
+    },
+    chat.extra?.frontmatter,
+  );
+  const preamble = chat.extra?.preamble.trim() ?? '';
   const sections = chat.messages.map((m) => {
     const heading =
       m.role === 'user'
@@ -41,5 +45,5 @@ export function serializeChat(chat: StoredChat): string {
     const body = m.role === 'user' ? userBody(m) : assistantBody(m);
     return `${heading}\n\n${body}\n\n`;
   });
-  return `${head}\n${sections.join('')}`;
+  return `${head}\n${preamble === '' ? '' : preamble + '\n\n'}${sections.join('')}`;
 }

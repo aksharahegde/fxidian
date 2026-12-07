@@ -11,20 +11,45 @@ const schema = z.object({
   created: isoDate,
   updated: isoDate,
   context: z.string().nullable().default(null),
-  tags: z.array(z.string()).optional(),
+  tags: z.union([z.array(z.string()), z.string()]).optional(),
 });
+
+const KNOWN_KEYS = new Set(['fxidian', 'id', 'title', 'model', 'created', 'updated', 'context']);
+export const CHAT_TAG = 'fxidian-chat';
 
 export type ChatFrontmatter = z.infer<typeof schema>;
 
 const FENCE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
-export function buildFrontmatter(meta: Omit<ChatFrontmatter, 'fxidian' | 'tags'>): string {
-  const yaml = stringifyYaml({ fxidian: 'chat', ...meta, tags: ['fxidian-chat'] });
+export function mergeTags(user: unknown): string[] {
+  const list = typeof user === 'string' ? user.split(/[\s,]+/) : Array.isArray(user) ? user : [];
+  const tags = list.filter((t): t is string => typeof t === 'string' && t !== '');
+  return [...new Set([...tags, CHAT_TAG])];
+}
+
+export function buildFrontmatter(
+  meta: Omit<ChatFrontmatter, 'fxidian' | 'tags'>,
+  extra: Record<string, unknown> = {},
+): string {
+  const others = Object.fromEntries(Object.entries(extra).filter(([k]) => !KNOWN_KEYS.has(k) && k !== 'tags'));
+  const yaml = stringifyYaml({ fxidian: 'chat', ...meta, tags: mergeTags(extra.tags), ...others });
   return `---\n${yaml.trimEnd()}\n---\n`;
 }
 
+function extraFrontmatter(raw: unknown, tags: ChatFrontmatter['tags']): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (typeof raw === 'object' && raw !== null) {
+    for (const [key, value] of Object.entries(raw)) {
+      if (!KNOWN_KEYS.has(key) && key !== 'tags') extra[key] = value;
+    }
+  }
+  const merged = mergeTags(tags);
+  if (merged.length > 1) extra.tags = merged;
+  return extra;
+}
+
 export type FrontmatterResult =
-  | { ok: true; meta: ChatFrontmatter; body: string }
+  | { ok: true; meta: ChatFrontmatter; extra: Record<string, unknown>; body: string }
   | { ok: false; error: string };
 
 export function readFrontmatter(text: string): FrontmatterResult {
@@ -42,5 +67,10 @@ export function readFrontmatter(text: string): FrontmatterResult {
     const field = issue?.path.join('.') || 'frontmatter';
     return { ok: false, error: `Invalid ${field}: ${issue?.message ?? 'invalid'}` };
   }
-  return { ok: true, meta: parsed.data, body: text.slice(match[0].length) };
+  return {
+    ok: true,
+    meta: parsed.data,
+    extra: extraFrontmatter(raw, parsed.data.tags),
+    body: text.slice(match[0].length),
+  };
 }

@@ -44,6 +44,20 @@ describe('save/load', () => {
     expect((await store.load('a1')).messages[0]?.text).toBe('changed');
   });
 
+  it('keeps hand edits through load and save', async () => {
+    await store.save({
+      ...chat('a1', at(10)),
+      extra: { frontmatter: { aliases: ['Mine'], tags: ['work'] }, preamble: 'Note to self.' },
+    });
+    const loaded = await store.load('a1');
+    await store.save({ ...loaded, updated: at(11) });
+    const text = await app.vault.adapter.read(md()[0]?.path ?? '');
+    expect(text).toContain('aliases:');
+    expect(text).toContain('Note to self.');
+    expect(text).toContain('- work');
+    expect(text).toContain('- fxidian-chat');
+  });
+
   it('appends -2 on file name collision', async () => {
     await store.save({ ...chat('a1', at(10)), title: 'same' });
     await store.save({ ...chat('a2', at(10)), title: 'same' });

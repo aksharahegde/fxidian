@@ -68,6 +68,7 @@ export function parseChat(
   const fm = readFrontmatter(text.replace(/\r\n/g, '\n'));
   if (!fm.ok) return fm;
   const { meta } = fm;
+  const preambleLines: string[] = [];
   const created = new Date(meta.created);
   const messages: StoredMessage[] = [];
   let current: Section | null = null;
@@ -101,8 +102,11 @@ export function parseChat(
       flush();
       current = { role: 'assistant', model: a[1], h: Number(a[2]), m: Number(a[3]), body: [] };
     } else if (current) current.body.push(line);
+    else preambleLines.push(line);
   }
   flush();
+  const preamble = preambleLines.join('\n').trim();
+  const hasExtra = Object.keys(fm.extra).length > 0 || preamble !== '';
 
   const ctx = meta.context ? /^\[\[(.*)\]\]$/.exec(meta.context) : null;
   return {
@@ -115,6 +119,7 @@ export function parseChat(
       updated: new Date(meta.updated),
       context: ctx ? `${ctx[1] ?? ''}.md` : null,
       messages,
+      ...(hasExtra ? { extra: { frontmatter: fm.extra, preamble } } : {}),
     },
   };
 }
