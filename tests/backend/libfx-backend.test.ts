@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LibfxBackend, type BackendDeps } from '../../src/backend/libfx-backend';
 import type { ChatEvent, PromptContext } from '../../src/backend/types';
 import type { StoredMessage } from '../../src/history/types';
-import { OllamaCorsError } from '../../src/ollama/errors';
+import { OllamaCorsError, OllamaUnreachableError } from '../../src/ollama/errors';
 import { parseSettings } from '../../src/settings';
 import { TurnRef } from '../../src/tools/turn';
 
@@ -63,20 +63,24 @@ class FakeEngines {
 const ctx: PromptContext = { activePath: 'a.md', includeNote: false };
 const long = (i: number): StoredMessage => ({ role: i % 2 ? 'assistant' : 'user', time: new Date(0), text: 'x'.repeat(2000), tools: [] });
 
-function setup() {
+function setup(overrides: { settings?: Record<string, unknown>; contextLength?: number; reachable?: boolean } = {}) {
   const fake = new FakeEngines();
   const turn = new TurnRef();
+  const probe = vi.fn((baseUrl: string) => Promise.resolve(baseUrl !== '' && (overrides.reachable ?? true)));
+  const onSessionReset = vi.fn();
   const deps: BackendDeps = {
     wasmUrl: 'app://wasm',
-    settings: () => parseSettings({ defaultModel: 'a' }),
+    settings: () => parseSettings({ defaultModel: 'a', ...overrides.settings }),
     baseInstructions: () => 'base',
     tools: () => [],
     turn,
     resolvePrompt: (text) => Promise.resolve(text),
-    modelInfo: () => ({ name: 'a', contextLength: 40960, supportsTools: true }),
+    modelInfo: () => ({ name: 'a', contextLength: overrides.contextLength ?? 40960, supportsTools: true }),
     createEngine: fake.create,
+    probe,
+    onSessionReset,
   };
-  return { fake, turn, backend: new LibfxBackend(deps), deps };
+  return { fake, turn, backend: new LibfxBackend(deps), deps, probe, onSessionReset };
 }
 
 async function collect(it: AsyncIterable<ChatEvent>): Promise<ChatEvent[]> {
@@ -135,7 +139,7 @@ describe('LibfxBackend', () => {
     const err = new Error('old');
     err.name = 'FxJournalVersionError';
     fake.failNextCreate = err;
-    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] });
+    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] }, 'chat_00');
     expect(fake.created).toHaveLength(2);
     expect(fake.created[1]?.checkpoint).toBeUndefined();
     const instr = fake.created[1]?.instructions as string[];
@@ -154,13 +158,13 @@ describe('LibfxBackend', () => {
       return create(opts);
     };
     (backend as unknown as { deps: BackendDeps }).deps.createEngine = fake.create;
-    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] });
+    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] }, 'chat_00');
     expect(fake.events).toEqual(['create', 'close', 'create']);
   });
 
   it('keeps transcript instructions within 64 KiB', async () => {
     const { fake, backend } = setup();
-    await backend.reset({ kind: 'transcript', messages: Array.from({ length: 500 }, (_, i) => long(i)) });
+    await backend.reset({ kind: 'transcript', messages: Array.from({ length: 500 }, (_, i) => long(i)) }, 'chat_00');
     const instr = fake.created[0]?.instructions as string[];
     expect(instr).toHaveLength(2);
     expect(new TextEncoder().encode(instr.join('')).length).toBeLessThanOrEqual(65536);
@@ -175,19 +179,41 @@ describe('LibfxBackend', () => {
     expect(o?.fetch).toBeDefined();
   });
 
-  it('maps a thrown fetch TypeError to OllamaCorsError', async () => {
-    const { fake, backend } = setup();
-    fake.script = [{ type: 'throw', error: new TypeError('Failed to fetch') }];
-    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBeInstanceOf(OllamaCorsError);
-  });
-
-  it('maps a transport.error plus rejected turn to OllamaCorsError', async () => {
-    const { fake, backend } = setup();
+  it('maps transport TypeError plus a failed turn to OllamaCorsError when the probe succeeds', async () => {
+    const { fake, backend, probe } = setup({ reachable: true });
     fake.script = [
-      { type: 'transport', error: 'TypeError: Failed to fetch' },
+      { type: 'transport', error: 'TypeError' },
       { type: 'throw', error: new Error('turn failed') },
     ];
     await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBeInstanceOf(OllamaCorsError);
+    expect(probe).toHaveBeenCalledWith('http://127.0.0.1:11434');
+  });
+
+  it('maps transport TypeError plus a failed turn to OllamaUnreachableError when the probe fails', async () => {
+    const { fake, backend } = setup({ reachable: false });
+    fake.script = [
+      { type: 'transport', error: 'TypeError' },
+      { type: 'throw', error: new Error('turn failed') },
+    ];
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBeInstanceOf(OllamaUnreachableError);
+  });
+
+  it('does not probe when the turn ends cleanly after a transport retry', async () => {
+    const { fake, backend, probe } = setup();
+    fake.script = [{ type: 'transport', error: 'TypeError' }, { type: 'text_delta', delta: 'ok' }];
+    const events = await collect(backend.send('q', ctx, new AbortController().signal));
+    expect(events.at(-1)).toEqual({ type: 'done', stopReason: 'end_turn' });
+    expect(probe).not.toHaveBeenCalled();
+  });
+
+  it('clears the transport flag between turns', async () => {
+    const { fake, backend, probe } = setup();
+    fake.script = [{ type: 'transport', error: 'TypeError' }, { type: 'throw', error: new Error('x') }];
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBeInstanceOf(OllamaCorsError);
+    fake.script = [{ type: 'throw', error: new Error('plain') }];
+    probe.mockClear();
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toThrow('plain');
+    expect(probe).not.toHaveBeenCalled();
   });
 
   it('rethrows unrelated errors unchanged', async () => {
@@ -195,6 +221,63 @@ describe('LibfxBackend', () => {
     const boom = new Error('boom');
     fake.script = [{ type: 'throw', error: boom }];
     await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBe(boom);
+  });
+
+  it('falls back to the transcript for any checkpoint error', async () => {
+    const { fake, backend } = setup();
+    fake.failNextCreate = new Error('corrupt journal');
+    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] }, 'chat_00');
+    expect(fake.created).toHaveLength(2);
+    expect(fake.created[1]?.checkpoint).toBeUndefined();
+    const instr = fake.created[1]?.instructions as string[];
+    expect(instr[1]).toContain('User: ' + 'x'.repeat(50));
+  });
+
+  it('rethrows when the transcript-seeded create also fails', async () => {
+    const { fake, backend } = setup();
+    fake.failQueue = [new Error('corrupt'), new Error('wasm broken')];
+    await expect(
+      backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] }, 'chat_00'),
+    ).rejects.toThrow('wasm broken');
+  });
+
+  it('cancels immediately when the signal is already aborted', async () => {
+    const { fake, backend } = setup();
+    const controller = new AbortController();
+    controller.abort();
+    const events = await collect(backend.send('q', ctx, controller.signal));
+    expect(events).toEqual([{ type: 'done', stopReason: 'cancelled' }]);
+    expect(fake.created).toHaveLength(0);
+  });
+
+  it('caps the context window at 8192 unless numCtx is set', async () => {
+    const capped = setup({ contextLength: 40960 });
+    await capped.backend.reset(undefined, 'c1');
+    expect(JSON.stringify(capped.fake.created[0]?.provider)).toContain('"contextWindow":8192');
+    const small = setup({ contextLength: 2048 });
+    await small.backend.reset(undefined, 'c1');
+    expect(JSON.stringify(small.fake.created[0]?.provider)).toContain('"contextWindow":2048');
+    const custom = setup({ contextLength: 40960, settings: { numCtx: 16384 } });
+    await custom.backend.reset(undefined, 'c1');
+    expect(JSON.stringify(custom.fake.created[0]?.provider)).toContain('"contextWindow":16384');
+  });
+
+  it('budgets the resume transcript at 40% of the effective window', async () => {
+    const { fake, backend } = setup({ contextLength: 40960 });
+    await backend.reset({ kind: 'transcript', messages: Array.from({ length: 500 }, (_, i) => long(i)) }, 'c1');
+    const instr = fake.created[0]?.instructions as string[];
+    expect(Math.ceil((instr[1] ?? '').length / 4)).toBeLessThanOrEqual(Math.floor(8192 * 0.4));
+  });
+
+  it('notifies session reset on reset, setModel and failed sends', async () => {
+    const { fake, backend, onSessionReset } = setup();
+    await backend.reset(undefined, 'c1');
+    expect(onSessionReset).toHaveBeenCalledTimes(1);
+    await backend.setModel('b');
+    expect(onSessionReset).toHaveBeenCalledTimes(2);
+    fake.script = [{ type: 'throw', error: new Error('boom') }];
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toThrow('boom');
+    expect(onSessionReset).toHaveBeenCalledTimes(3);
   });
 
   it('uses the given sessionId on checkpoint and fallback paths', async () => {

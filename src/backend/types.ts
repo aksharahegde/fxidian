@@ -25,7 +25,7 @@ export type SessionSeed =
 export interface ChatBackend {
   send(text: string, ctx: PromptContext, signal: AbortSignal): AsyncIterable<ChatEvent>;
   setModel(id: string): Promise<void>;
-  reset(seed?: SessionSeed, sessionId?: string): Promise<void>;
+  reset(seed: SessionSeed | undefined, sessionId: string): Promise<void>;
   checkpoint(): Promise<Uint8Array>;
   close(): Promise<void>;
 }

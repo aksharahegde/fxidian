@@ -1,7 +1,25 @@
-import { FxJournalVersionError, type FxBrowserEngineOptions, type FxHostTool } from 'libfx';
+import type { FxBrowserEngineOptions, FxEngine, FxHostTool } from 'libfx';
 import { renderTranscript, seedLimits } from '../history/seed';
 import type { StoredMessage } from '../history/types';
-import type { BackendDeps } from './libfx-backend';
+import type { ModelInfo } from '../ollama/models';
+import type { FxidianSettings } from '../settings';
+import type { TurnRef } from '../tools/turn';
+import type { FxHostToolLike } from '../tools/types';
+import type { PromptContext } from './types';
+
+export interface BackendDeps {
+  wasmUrl: string;
+  settings: () => FxidianSettings;
+  baseInstructions: () => string;
+  tools: () => FxHostToolLike[];
+  turn: TurnRef;
+  resolvePrompt: (text: string, ctx: PromptContext, contextTokens: number) => Promise<string>;
+  modelInfo: (id: string) => ModelInfo | undefined;
+  createEngine?: (opts: FxBrowserEngineOptions) => Promise<FxEngine>;
+  probe?: (baseUrl: string) => Promise<boolean>;
+  onSessionReset?: () => void;
+}
+
 
 export interface OptionsState {
   model: string;
@@ -17,23 +35,15 @@ export interface OptionsHooks {
 const FALLBACK_CONTEXT = 8192;
 const encoder = new TextEncoder();
 
-export function isJournalVersionError(e: unknown): boolean {
-  return e instanceof FxJournalVersionError || (e instanceof Error && e.name === 'FxJournalVersionError');
-}
-
-export function mentionsFetchFailure(message: string): boolean {
-  return message.includes('Failed to fetch');
-}
-
 export function renderSeed(deps: BackendDeps, model: string, messages: StoredMessage[]): string {
   const baseBytes = encoder.encode(deps.baseInstructions()).length;
   return renderTranscript(messages, seedLimits(contextWindow(deps, model), baseBytes));
 }
 
 export function contextWindow(deps: BackendDeps, model: string): number {
-  const known = deps.modelInfo(model)?.contextLength ?? FALLBACK_CONTEXT;
-  const cap = deps.settings().numCtx;
-  return cap === null ? known : Math.min(known, cap);
+  const numCtx = deps.settings().numCtx;
+  if (numCtx !== null) return numCtx;
+  return Math.min(deps.modelInfo(model)?.contextLength ?? FALLBACK_CONTEXT, FALLBACK_CONTEXT);
 }
 
 export function buildEngineOptions(
