@@ -6,10 +6,11 @@ const SAFE_LANGS = new Set([
   'dockerfile', 'makefile', 'graphql', 'regex',
 ]);
 
-const FENCE = /^((?:\s*>)*\s*(?:(?:[-*+]|\d+[.)])\s+)?)(`{3,}|~{3,})(.*)$/;
-const INLINE_CODE = /(`+)(?!`)((?:(?!\1)[\s\S])*?)\1(?!`)/g;
-const REMOTE_IMAGE = /!\[([^\]]*)\]\(\s*((?:https?:)?\/\/[^)\s]*)[^)]*\)/gi;
-const RISKY_TAG = /<(\/?)(img|iframe|video|audio|source|embed|object)\b/gi;
+const FENCE = /^([ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)*)(`{3,}|~{3,})(.*)$/;
+const QUERY_CODE = /(`+)([ \t\r\n]*)(\$?=)/g;
+const REMOTE_IMAGE = /!\[((?:\\.|[^\]\\])*)\]\(\s*(?:<((?:https?:)?\/\/[^>\n]*)>|((?:https?:)?\/\/[^)\s]*))[^)]*\)/gi;
+const REMOTE_DEFINITION = /^([ \t>]*)(\[(?!\^)[^\]\n]+\]:[ \t]*(?:\n[ \t>]*)?<?(?:https?:)?\/\/)/gim;
+const RISKY_TAG = /<(\/?)(img|iframe|video|audio|source|embed|object|code|pre|style|link|picture|svg|math)\b/gi;
 const BLOCKED_ELEMENTS = 'iframe,object,embed';
 const MEDIA_ELEMENTS = 'img,video,audio,source';
 
@@ -19,31 +20,25 @@ function sanitizeInfo(info: string): string {
   return 'text';
 }
 
-function sanitizeInline(line: string): string {
-  return line
-    .replace(INLINE_CODE, (whole, ticks: string, content: string) =>
-      /^\s*\$?=/.test(content) ? `${ticks}\u{200B}${content}${ticks}` : whole,
-    )
-    .replace(REMOTE_IMAGE, (_whole, alt: string, url: string) => `[${alt}](${url})`)
-    .replace(RISKY_TAG, '&lt;$1$2');
+function sanitizeFenceLine(line: string): string {
+  const m = FENCE.exec(line);
+  if (!m) return line;
+  const marks = m[2] ?? '';
+  const info = m[3] ?? '';
+  return `${m[1] ?? ''}${marks}${sanitizeInfo(info)}`;
 }
 
 export function sanitizeMarkdown(md: string): string {
-  let open: { char: string; len: number } | null = null;
   return md
     .split('\n')
-    .map((line) => {
-      const m = FENCE.exec(line);
-      const marks = m?.[2] ?? '';
-      if (open) {
-        if (m && marks[0] === open.char && marks.length >= open.len && (m[3] ?? '').trim() === '') open = null;
-        return line;
-      }
-      if (!m) return sanitizeInline(line);
-      open = { char: marks[0] ?? '`', len: marks.length };
-      return `${m[1] ?? ''}${marks}${sanitizeInfo(m[3] ?? '')}`;
-    })
-    .join('\n');
+    .map(sanitizeFenceLine)
+    .join('\n')
+    .replace(QUERY_CODE, '$1\u{200B}$2$3')
+    .replace(REMOTE_IMAGE, (_whole, alt: string, angled: string | undefined, plain: string | undefined) =>
+      angled === undefined ? `[${alt}](${plain ?? ''})` : `[${alt}](<${angled}>)`,
+    )
+    .replace(REMOTE_DEFINITION, '$1\\$2')
+    .replace(RISKY_TAG, '&lt;$1$2');
 }
 
 function isSafeUrl(url: string): boolean {
@@ -59,7 +54,13 @@ function urlsOf(el: Element): string[] {
   return [...(src === null ? [] : [src]), ...fromSet];
 }
 
+const REMOTE_STYLE_URL = /url\(\s*['"]?\s*(?:https?:)?\/\//i;
+
 export function neutralizeRemote(el: HTMLElement): void {
+  for (const node of Array.from(el.querySelectorAll('[style]'))) {
+    if (REMOTE_STYLE_URL.test(node.getAttribute('style') ?? '')) node.removeAttribute('style');
+  }
+  for (const node of Array.from(el.querySelectorAll('link'))) node.removeAttribute('href');
   for (const node of Array.from(el.querySelectorAll(BLOCKED_ELEMENTS))) node.remove();
   for (const node of Array.from(el.querySelectorAll(MEDIA_ELEMENTS))) {
     const bad = urlsOf(node).find((u) => !isSafeUrl(u));

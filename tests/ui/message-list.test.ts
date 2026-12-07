@@ -50,6 +50,16 @@ describe('MessageList', () => {
     expect(parent.querySelectorAll('.fxidian-message-block').length).toBe(0);
   });
 
+  it('removes Retry from the previous last message when a new one is added', async () => {
+    list();
+    port.events.emit({ type: 'message-added', message: assistant('m1') });
+    port.events.emit({ type: 'turn-ended', messageId: 'm1', outcome: 'error', error: 'bad' });
+    await vi.waitFor(() => { expect(parent.querySelector('.fxidian-retry')).not.toBeNull(); });
+    port.events.emit({ type: 'message-added', message: assistant('m2') });
+    expect(parent.querySelector('.fxidian-retry')).toBeNull();
+    expect(parent.querySelector('.fxidian-end-line.is-error')).not.toBeNull();
+  });
+
   it('removes listeners on dispose', () => {
     const l = list();
     expect(port.events.count).toBeGreaterThan(0);

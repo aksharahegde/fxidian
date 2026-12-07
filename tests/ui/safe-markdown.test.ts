@@ -28,13 +28,45 @@ describe('sanitizeMarkdown', () => {
       '&lt;img src=https://x> &lt;IFRAME src=y>&lt;/iframe> <b>ok</b>',
     );
   });
-  it('leaves fenced content untouched by inline rules', () => {
-    const inner = '`$= x` ![a](https://e.com/a.png) <img src=y>';
-    expect(sanitizeMarkdown(`\`\`\`js\n${inner}\n\`\`\`\n\`$= y\``)).toBe(`\`\`\`js\n${inner}\n\`\`\`\n\`${Z}$= y\``);
+  it('applies inline rules inside fences too', () => {
+    const md = '```js\n![a](https://e.com/a.png) <img src=y>\n```';
+    expect(sanitizeMarkdown(md)).toBe('```js\n[a](https://e.com/a.png) &lt;img src=y>\n```');
   });
-  it('treats a shorter inner fence as content and handles fences in lists', () => {
-    expect(sanitizeMarkdown('````text\n```dataviewjs\n````')).toBe('````text\n```dataviewjs\n````');
+  it('rewrites every fence opener regardless of nesting, lists and indentation', () => {
+    expect(sanitizeMarkdown('````text\n```dataviewjs\n````')).toBe('````text\n```text\n````');
     expect(sanitizeMarkdown('- ```dataview\n  x\n  ```')).toBe('- ```text\n  x\n  ```');
+    expect(sanitizeMarkdown('- a\n    ```dataviewjs\n    x')).toBe('- a\n    ```text\n    x');
+    expect(sanitizeMarkdown('> ```templater')).toBe('> ```text');
+    expect(sanitizeMarkdown('    ```dataviewjs')).toBe('    ```text');
+    expect(sanitizeMarkdown('> ```dataviewjs')).toBe('> ```text');
+  });
+  it('fails closed on backtick openers with a backtick in the info', () => {
+    expect(sanitizeMarkdown('```a`b')).toBe('```text');
+    expect(sanitizeMarkdown('```')).toBe('```');
+  });
+  it('neutralizes reviewer bypass inputs', () => {
+    const strip = (s: string): string => s.replaceAll(Z, '');
+    const bypass1 = sanitizeMarkdown('```a`b\n`$= dv.x` ![i](https://evil/?q=1)');
+    expect(bypass1).toContain(`\`${Z}$= dv.x`);
+    expect(bypass1).not.toContain('![');
+    expect(sanitizeMarkdown('    ```\n`$= dv.x`')).toContain(`\`${Z}$=`);
+    const ref = sanitizeMarkdown('![i][r]\n\n[r]: https://evil/?q=1');
+    expect(ref).toContain('\\[r]: https://evil');
+    expect(sanitizeMarkdown('[r]:\n  <//evil/x>')).toContain('\\[r]:');
+    expect(sanitizeMarkdown('[ok]: ./local.md')).toBe('[ok]: ./local.md');
+    expect(sanitizeMarkdown('![a](<https://evil>)')).toBe('[a](<https://evil>)');
+    const multi = sanitizeMarkdown('`\n$= dv.x`');
+    expect(multi).toBe(`\`${Z}\n$= dv.x\``);
+    expect(strip(multi)).toBe('`\n$= dv.x`');
+  });
+});
+
+describe('sanitizeMarkdown html tags', () => {
+  it('escapes code, pre, style, link, picture, svg and math tags', () => {
+    expect(sanitizeMarkdown('<code>$= x</code>')).toBe('&lt;code>$= x&lt;/code>');
+    expect(sanitizeMarkdown('<pre>x</pre><style>a{}</style><link rel=a><picture><svg><math>')).toBe(
+      '&lt;pre>x&lt;/pre>&lt;style>a{}&lt;/style>&lt;link rel=a>&lt;picture>&lt;svg>&lt;math>',
+    );
   });
 });
 
@@ -55,6 +87,14 @@ describe('neutralizeRemote', () => {
     neutralizeRemote(el);
     expect(el.querySelectorAll('img').length).toBe(0);
     expect(el.querySelectorAll('.fxidian-blocked-remote').length).toBe(2);
+  });
+  it('strips remote style urls and link hrefs', () => {
+    const el = document.createElement('div');
+    el.innerHTML = '<p style="background:url(https://e.com/x)">a</p><p style="color:red">b</p><link href="https://e.com/s.css">';
+    neutralizeRemote(el);
+    expect(el.querySelectorAll('p')[0]?.hasAttribute('style')).toBe(false);
+    expect(el.querySelectorAll('p')[1]?.getAttribute('style')).toBe('color:red');
+    expect(el.querySelector('link')?.hasAttribute('href')).toBe(false);
   });
   it('keeps app, data, blob and relative sources', () => {
     const el = html('<img src="app://x/a.png"><img src="data:image/png;base64,AA"><img src="blob:x"><img src="rel/a.png"><audio src="a.mp3"></audio>');

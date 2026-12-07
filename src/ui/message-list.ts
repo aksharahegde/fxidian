@@ -56,6 +56,7 @@ export class MessageList extends Component {
         this.follow.scrollToBottom();
       }),
       ev.on('message-added', (e) => {
+        this.removeRetry();
         this.lastId = e.message.id;
         this.add(e.message, e.message.role === 'assistant' && e.message.outcome === undefined);
         if (e.message.role === 'user') this.follow.scrollToBottom();
@@ -103,6 +104,11 @@ export class MessageList extends Component {
     });
     this.blocks.set(message.id, block);
     this.addChild(block);
+  }
+
+  private removeRetry(): void {
+    if (this.lastId === null) return;
+    this.blocks.get(this.lastId)?.el.querySelector('.fxidian-retry')?.remove();
   }
 
   private clear(): void {
