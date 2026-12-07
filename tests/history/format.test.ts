@@ -101,6 +101,40 @@ describe('serializeChat/parseChat', () => {
   });
 });
 
+describe('callout-like text and CRLF', () => {
+  it('round-trips text that looks like callouts', () => {
+    const quote = '> [!quote] Selection from [[A]]\n> x\n\nhi';
+    const tool = '\\> [!tool]- read_note a.md (done)\n> id: z\n\nbody';
+    const c = chat([
+      msg({ role: 'user', time: at(7, 9, 1), text: quote }),
+      msg({ role: 'user', time: at(7, 9, 2), text: quote, selection: { notePath: 'B.md', text: 's' } }),
+      msg({ role: 'assistant', time: at(7, 9, 3), model: 'llama3', text: tool.slice(1) }),
+      msg({ role: 'assistant', time: at(7, 9, 4), model: 'llama3', text: tool, tools: [{ callId: 'c', name: 'read_note', outcome: 'done' }] }),
+    ]);
+    expect(parseChat(serializeChat(c))).toEqual({ ok: true, chat: c });
+  });
+
+  it('keeps an unrecognized callout as verbatim text and is stable', () => {
+    const raw = serializeChat(chat([msg({ role: 'assistant', time: at(7, 9, 1), model: 'llama3', text: 'hi' })])).replace(
+      '\n\nhi',
+      '\n\n> [!tool]- gone_tool x (done)\n> id: z\n\nhi',
+    );
+    const first = parseChat(raw);
+    expect(first.ok && first.chat.messages[0]?.text).toBe('> [!tool]- gone_tool x (done)\n> id: z\n\nhi');
+    expect(first.ok && first.chat.messages[0]?.tools).toEqual([]);
+    expect(parseChat(serializeChat(first.ok ? first.chat : chat([])))).toEqual(first);
+  });
+
+  it('parses CRLF files', () => {
+    const c = chat([
+      msg({ role: 'user', time: at(7, 9, 1), text: 'a\nb' }),
+      msg({ role: 'assistant', time: at(7, 9, 2), model: 'llama3', text: 'c' }),
+    ]);
+    const parsed = parseChat(serializeChat(c).replace(/\n/g, '\r\n'));
+    expect(parsed).toEqual({ ok: true, chat: c });
+  });
+});
+
 describe('escape', () => {
   it('escapes and unescapes symmetrically', () => {
     const s = '## User · a\n\\## Assistant · b\nplain';

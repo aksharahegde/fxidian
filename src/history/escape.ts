@@ -1,5 +1,6 @@
-const NEEDS_ESCAPE = /^\\*## (User|Assistant) · /;
-const ESCAPED = /^\\+## (User|Assistant) · /;
+const MARKERS = '(## (User|Assistant) · |> \\[!quote\\] Selection from|> \\[!tool\\])';
+const NEEDS_ESCAPE = new RegExp(`^\\\\*${MARKERS}`);
+const ESCAPED = new RegExp(`^\\\\+${MARKERS}`);
 
 export function escapeBody(s: string): string {
   return s
