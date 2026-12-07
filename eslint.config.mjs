@@ -15,7 +15,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/backend/libfx-backend.ts'],
+    files: ['src/backend/libfx-backend.ts', 'src/backend/engine-options.ts'],
     rules: { 'no-restricted-imports': 'off' },
   },
 );

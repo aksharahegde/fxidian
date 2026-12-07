@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LibfxBackend, type BackendDeps } from '../../src/backend/libfx-backend';
 import type { ChatEvent, PromptContext } from '../../src/backend/types';
 import type { StoredMessage } from '../../src/history/types';
+import { OllamaCorsError } from '../../src/ollama/errors';
 import { parseSettings } from '../../src/settings';
 import { TurnRef } from '../../src/tools/turn';
 
@@ -16,16 +17,15 @@ class FakeEngines {
   script: Scripted[] = [];
   gate: Promise<void> | null = null;
   failNextCreate: Error | null = null;
+  failQueue: Error[] = [];
   bytes = new Uint8Array([1, 2, 3]);
 
   create = (opts: EngineOptions): Promise<Engine> => {
     this.created.push(opts);
     this.events.push('create');
-    if (this.failNextCreate) {
-      const err = this.failNextCreate;
-      this.failNextCreate = null;
-      return Promise.reject(err);
-    }
+    const failure = this.failNextCreate ?? this.failQueue.shift() ?? null;
+    this.failNextCreate = null;
+    if (failure) return Promise.reject(failure);
     const events = this.events;
     const bytes = this.bytes;
     const script = (): Scripted[] => this.script;
@@ -38,6 +38,11 @@ class FakeEngines {
             for (const ev of script()) {
               const g = gate();
               if (g) await g;
+              if (ev.type === 'throw') throw ev.error;
+              if (ev.type === 'transport') {
+                opts.onEvent?.({ type: 'transport.error', error: String(ev.error) } as never);
+                continue;
+              }
               yield ev;
             }
           },
@@ -168,5 +173,59 @@ describe('LibfxBackend', () => {
     expect(o?.provider).toMatchObject({ baseUrl: 'http://127.0.0.1:11434/v1' });
     expect(o?.wasm).toBe(deps.wasmUrl);
     expect(o?.fetch).toBeDefined();
+  });
+
+  it('maps a thrown fetch TypeError to OllamaCorsError', async () => {
+    const { fake, backend } = setup();
+    fake.script = [{ type: 'throw', error: new TypeError('Failed to fetch') }];
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBeInstanceOf(OllamaCorsError);
+  });
+
+  it('maps a transport.error plus rejected turn to OllamaCorsError', async () => {
+    const { fake, backend } = setup();
+    fake.script = [
+      { type: 'transport', error: 'TypeError: Failed to fetch' },
+      { type: 'throw', error: new Error('turn failed') },
+    ];
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBeInstanceOf(OllamaCorsError);
+  });
+
+  it('rethrows unrelated errors unchanged', async () => {
+    const { fake, backend } = setup();
+    const boom = new Error('boom');
+    fake.script = [{ type: 'throw', error: boom }];
+    await expect(collect(backend.send('q', ctx, new AbortController().signal))).rejects.toBe(boom);
+  });
+
+  it('uses the given sessionId on checkpoint and fallback paths', async () => {
+    const { fake, backend } = setup();
+    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] }, 'chat_01');
+    expect(fake.created[0]?.sessionId).toBe('chat_01');
+    const err = new Error('old');
+    err.name = 'FxJournalVersionError';
+    fake.failNextCreate = err;
+    await backend.reset({ kind: 'checkpoint', bytes: new Uint8Array([9]), fallback: [long(0)] }, 'chat_02');
+    expect(fake.created.slice(1).map((o) => o.sessionId)).toEqual(['chat_02', 'chat_02']);
+  });
+
+  it('setModel failure retries under the old model with the same bytes', async () => {
+    const { fake, backend } = setup();
+    await collect(backend.send('q', ctx, new AbortController().signal));
+    fake.failQueue = [new Error('create failed')];
+    await expect(backend.setModel('b')).rejects.toThrow('create failed');
+    const last = fake.created.at(-1);
+    expect(last?.model).toBe('a');
+    expect(last?.checkpoint).toBe(fake.bytes);
+  });
+
+  it('keeps bytes for the next send when both setModel creates fail', async () => {
+    const { fake, backend } = setup();
+    await collect(backend.send('q', ctx, new AbortController().signal));
+    fake.failQueue = [new Error('one'), new Error('two')];
+    await expect(backend.setModel('b')).rejects.toThrow('one');
+    await collect(backend.send('q2', ctx, new AbortController().signal));
+    const last = fake.created.at(-1);
+    expect(last?.model).toBe('a');
+    expect(last?.checkpoint).toBe(fake.bytes);
   });
 });
