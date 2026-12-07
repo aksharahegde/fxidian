@@ -1,14 +1,33 @@
 import { z } from 'zod';
 
+const folderSetting = (fallback: string) =>
+  z
+    .string()
+    .transform((v) =>
+      v
+        .replace(/\\/g, '/')
+        .split('/')
+        .map((s) => s.trim())
+        .filter((s) => s !== '')
+        .join('/'),
+    )
+    .pipe(z.string().min(1))
+    .default(fallback);
+
+const urlSetting = z
+  .url({ protocol: /^https?$/ })
+  .transform((v) => v.replace(/\/+$/, ''))
+  .default('http://127.0.0.1:11434');
+
 export const SettingsSchema = z.object({
-  ollamaBaseUrl: z.url().default('http://127.0.0.1:11434'),
+  ollamaBaseUrl: urlSetting,
   defaultModel: z.string().default(''),
   temperature: z.number().min(0).max(2).default(0.7),
   numCtx: z.number().int().positive().nullable().default(null),
   instructionsOverride: z.string().default(''),
   autoApply: z.boolean().default(false),
-  brainstormFolder: z.string().default('Brainstorm'),
-  chatFolder: z.string().default('fxidian-chats'),
+  brainstormFolder: folderSetting('Brainstorm'),
+  chatFolder: folderSetting('fxidian-chats'),
   autosave: z.boolean().default(true),
   lastChatId: z.string().nullable().default(null),
 });

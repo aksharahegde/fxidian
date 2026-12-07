@@ -25,6 +25,19 @@ describe('parseSettings', () => {
     expect(s.temperature).toBe(0.7);
   });
 
+  it('normalizes folders', () => {
+    expect(parseSettings({ chatFolder: '' }).chatFolder).toBe('fxidian-chats');
+    expect(parseSettings({ chatFolder: 'fxidian-chats/' }).chatFolder).toBe('fxidian-chats');
+    expect(parseSettings({ chatFolder: '\\Logs\\Chats\\' }).chatFolder).toBe('Logs/Chats');
+    expect(parseSettings({ brainstormFolder: ' Brainstorm ' }).brainstormFolder).toBe('Brainstorm');
+    expect(parseSettings({ brainstormFolder: '/ / ' }).brainstormFolder).toBe('Brainstorm');
+  });
+
+  it('normalizes the base URL and restricts the protocol', () => {
+    expect(parseSettings({ ollamaBaseUrl: 'http://127.0.0.1:11434/' }).ollamaBaseUrl).toBe('http://127.0.0.1:11434');
+    expect(parseSettings({ ollamaBaseUrl: 'ftp://x' }).ollamaBaseUrl).toBe(DEFAULTS.ollamaBaseUrl);
+  });
+
   it('falls back to the default URL for an invalid URL', () => {
     expect(parseSettings({ ollamaBaseUrl: 'nope' }).ollamaBaseUrl).toBe(DEFAULTS.ollamaBaseUrl);
   });
