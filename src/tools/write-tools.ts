@@ -1,5 +1,6 @@
 import type { TFile } from 'obsidian';
 import { applyEdits } from './edits';
+import { CHAT_OFF_LIMITS, isChatLog } from './guards';
 import { checkNotePath } from './paths';
 import { isError, parseInput } from './read-tools';
 import { CreateNoteInput, EditNoteInput, toInputSchema } from './schemas';
@@ -42,6 +43,7 @@ async function editNote(deps: ToolDeps, input: unknown, executionId: string): Pr
   if (!checked.ok) return { error: checked.error };
   const file = app.vault.getFileByPath(checked.path);
   if (!file) return { error: 'Note not found: ' + checked.path };
+  if (isChatLog(app, file)) return { error: CHAT_OFF_LIMITS };
   try {
     const before = await app.vault.read(file);
     const result = applyEdits(before, args.edits);
@@ -82,7 +84,7 @@ async function createNote(deps: ToolDeps, input: unknown, executionId: string): 
     if (!decision.approved) return { rejected: true };
     await ensureFolders(deps, checked.path);
     const file = await app.vault.create(checked.path, args.content);
-    await app.workspace.getLeaf('tab').openFile(file);
+    await app.workspace.getLeaf('tab').openFile(file, { active: false });
     return { ok: true, path: checked.path };
   } catch (err) {
     return { error: message(err) };

@@ -43,6 +43,29 @@ describe('read tools', () => {
     expect(await run('read_note', {})).toHaveProperty('error');
   });
 
+  it('read_note and search_notes skip chat logs outside the chat folder', async () => {
+    const { run } = setup({
+      'Archive/old.md': '---\nfxidian: chat\nid: x\n---\n# roadmap',
+      'Roadmap.md': 'x',
+    });
+    expect(await run('read_note', { path: 'Archive/old.md' })).toEqual({ error: 'Chat history files are off limits.' });
+    expect(await run('get_active_note', {})).toEqual({ path: null, content: '' });
+    const out = (await run('search_notes', { query: 'roadmap' })) as { results: { path: string }[] };
+    expect(out.results.map((r) => r.path)).toEqual(['Roadmap.md']);
+  });
+
+  it('search_notes sums scores across words and reads frontmatter tags', async () => {
+    const { run } = setup({
+      'Project plan.md': '# Launch\nbody',
+      'Other.md': '---\ntags: [launch, q4]\n---\nbody',
+      'Unrelated.md': 'nothing',
+    });
+    const both = (await run('search_notes', { query: 'plan launch' })) as { results: { path: string }[] };
+    expect(both.results.map((r) => r.path)).toEqual(['Project plan.md', 'Other.md']);
+    const tag = (await run('search_notes', { query: '#q4' })) as { results: { path: string }[] };
+    expect(tag.results.map((r) => r.path)).toEqual(['Other.md']);
+  });
+
   it('search_notes scores title, heading and tag, excluding chats', async () => {
     const { run } = setup({
       'Roadmap.md': 'x',

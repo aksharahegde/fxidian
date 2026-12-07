@@ -21,6 +21,17 @@ export class Plugin {
 }
 export const normalizePath = (p: string): string => p.replace(/[\\/]+/g, '/').replace(/^\/|\/$/g, '');
 export const requestUrl = vi.fn();
+export function getAllTags(cache: {
+  frontmatter?: Record<string, unknown>;
+  tags?: { tag: string }[];
+}): string[] | null {
+  const raw = cache.frontmatter?.tags;
+  const fm = (Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[\s,]+/) : [])
+    .filter((t): t is string => typeof t === 'string' && t !== '')
+    .map((t) => (t.startsWith('#') ? t : '#' + t));
+  const all = [...fm, ...(cache.tags ?? []).map((t) => t.tag)];
+  return all.length > 0 ? [...new Set(all)] : null;
+}
 export const parseYaml = (s: string): unknown => parse(s) as unknown;
 export const stringifyYaml = (o: unknown): string => stringify(o);
 

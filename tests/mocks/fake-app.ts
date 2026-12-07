@@ -94,20 +94,21 @@ export function createFakeApp(files: Record<string, string>): App {
   const s = new Store();
   for (const [p, c] of Object.entries(files)) s.set(p, c);
   const vault = new FakeVault(s);
-  const opened: TFile[] = [];
-  const app = {
+  const opened: TFile[] = [];  const app = {
     vault,
     metadataCache: new FakeMetadataCache(s),
     fileManager: { trashFile: (f: TFile): Promise<void> => vault.adapter.remove(f.path) },
     workspace: {
       activeFile: null as TFile | null,
+      openCalls: [] as { path: string; state: { active?: boolean } | undefined }[],
       getActiveFile(): TFile | null {
         return this.activeFile;
       },
       getLeaf: () => ({
-        openFile: (f: TFile): Promise<void> => {
-          app.workspace.activeFile = f;
+        openFile: (f: TFile, state?: { active?: boolean }): Promise<void> => {
+          if (state?.active !== false) app.workspace.activeFile = f;
           opened.push(f);
+          app.workspace.openCalls.push({ path: f.path, state });
           return Promise.resolve();
         },
       }),

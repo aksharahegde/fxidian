@@ -1,4 +1,6 @@
+import { getAllTags } from 'obsidian';
 import type { z } from 'zod';
+import { CHAT_OFF_LIMITS, isChatLog } from './guards';
 import { isInFolder, checkNotePath } from './paths';
 import {
   GetActiveNoteInput,
@@ -20,6 +22,7 @@ async function readGuarded(deps: ToolDeps, raw: string): Promise<ErrorResult | o
   if (!checked.ok) return { error: checked.error };
   const file = app.vault.getFileByPath(checked.path);
   if (!file) return { error: `Note not found: ${checked.path}` };
+  if (isChatLog(app, file)) return { error: CHAT_OFF_LIMITS };
   const content = await app.vault.cachedRead(file);
   if (content.length <= MAX_CONTENT) return { path: checked.path, content };
   return { path: checked.path, content: content.slice(0, MAX_CONTENT), truncated: true };
@@ -35,18 +38,22 @@ export const isError = (value: unknown): value is ErrorResult =>
 
 function search(deps: ToolDeps, query: string): object {
   const { app, settings } = deps;
-  const needle = query.toLowerCase();
+  const terms = query.toLowerCase().split(/\s+/).map((t) => t.replace(/^#/, '')).filter((t) => t !== '');
   const chatFolder = settings().chatFolder;
   const hits: { path: string; score: number; headings: string[] }[] = [];
   for (const file of app.vault.getMarkdownFiles()) {
-    if (isInFolder(file.path, chatFolder)) continue;
+    if (isInFolder(file.path, chatFolder) || isChatLog(app, file)) continue;
     const cache = app.metadataCache.getFileCache(file);
     const headings = (cache?.headings ?? []).map((h) => h.heading);
-    const tags = (cache?.tags ?? []).map((t) => t.tag.replace(/^#/, '').toLowerCase());
+    const lowerHeadings = headings.map((h) => h.toLowerCase());
+    const tags = (cache ? (getAllTags(cache) ?? []) : []).map((t) => t.replace(/^#/, '').toLowerCase());
+    const name = file.basename.toLowerCase();
     let score = 0;
-    if (file.basename.toLowerCase().includes(needle)) score += 3;
-    if (headings.some((h) => h.toLowerCase().includes(needle))) score += 2;
-    if (tags.some((t) => t.includes(needle.replace(/^#/, '')))) score += 2;
+    for (const term of terms) {
+      if (name.includes(term)) score += 3;
+      if (lowerHeadings.some((h) => h.includes(term))) score += 2;
+      if (tags.some((t) => t.includes(term))) score += 2;
+    }
     if (score > 0) hits.push({ path: file.path, score, headings: headings.slice(0, MAX_HEADINGS) });
   }
   hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
@@ -79,7 +86,7 @@ export function readTools(deps: ToolDeps): FxHostToolLike[] {
   };
   const searchTool: FxHostToolLike = {
     name: 'search_notes',
-    description: 'Search notes by file name, headings and tags. Returns the top matches.',
+    description: 'Search note names, headings and tags (not note contents). Multiple words are matched separately and scores add up. Returns the top matches.',
     inputSchema: toInputSchema(SearchNotesInput),
     idempotent: true,
     execute: (input) => {

@@ -7,7 +7,7 @@ export const ReadNoteInput = z.object({
 });
 
 export const SearchNotesInput = z.object({
-  query: z.string().min(1).max(200).describe('Text to search for in note names and contents'),
+  query: z.string().min(1).max(200).describe('Words to look for in note names, headings and tags'),
 });
 
 export const EditNoteInput = z.object({

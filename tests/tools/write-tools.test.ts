@@ -59,6 +59,14 @@ describe('edit_note', () => {
     expect(await read('A.md')).toBe('old');
   });
 
+  it('rejects chat logs stored outside the chat folder', async () => {
+    const { run, seen } = setup({ 'Archive/old.md': '---\nfxidian: chat\nid: x\n---\nold' });
+    expect(await run('edit_note', { path: 'Archive/old.md', ...edit })).toEqual({
+      error: 'Chat history files are off limits.',
+    });
+    expect(seen).toHaveLength(0);
+  });
+
   it('reports edit and guard errors without asking approval', async () => {
     const { run, seen } = setup({ 'A.md': 'old', 'fxidian-chats/c.md': 'x' });
     expect(await run('edit_note', { path: 'A.md', edits: [{ find: 'zzz', replace: '' }] })).toEqual({
@@ -75,6 +83,9 @@ describe('create_note', () => {
     const { app, run, read } = setup({});
     expect(await run('create_note', { path: 'Idea.md', content: 'hi' })).toEqual({ ok: true, path: 'Brainstorm/Idea.md' });
     expect(await read('Brainstorm/Idea.md')).toBe('hi');
+    const ws = app.workspace as unknown as { activeFile: unknown; openCalls: { path: string; state: unknown }[] };
+    expect(ws.openCalls).toEqual([{ path: 'Brainstorm/Idea.md', state: { active: false } }]);
+    expect(ws.activeFile).toBeNull();
     expect(app.vault.getAbstractFileByPath('Brainstorm')).not.toBeNull();
     expect(await run('create_note', { path: 'Idea.md', content: 'again' })).toEqual({
       error: 'A note already exists at Brainstorm/Idea.md.',
