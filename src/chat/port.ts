@@ -10,6 +10,7 @@ export interface ChatControllerPort {
   loadChat(id: string): Promise<void>;
   retry(): Promise<void>;
   setModel(id: string): Promise<void>;
+  setActiveNote(path: string | null): void;
   setIncludeNote(include: boolean): void;
   attachSelection(sel: SelectionAttachment | null): void;
   refreshModels(): Promise<void>;

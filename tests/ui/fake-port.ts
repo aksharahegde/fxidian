@@ -31,6 +31,7 @@ export function makeSnapshot(over: Partial<ChatSnapshot> = {}): ChatSnapshot {
     context: { path: null, include: true },
     selection: null,
     banner: null,
+    reason: null,
     messages: [],
     ...over,
   };
@@ -49,6 +50,7 @@ export class FakePort implements ChatControllerPort {
   loadChat = vi.fn(() => Promise.resolve());
   retry = vi.fn(() => Promise.resolve());
   setModel = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
+  setActiveNote = vi.fn();
   setIncludeNote = vi.fn();
   attachSelection = vi.fn();
   refreshModels = vi.fn(() => Promise.resolve());

@@ -73,5 +73,6 @@ export interface ChatSnapshot {
   context: ContextState;
   selection: SelectionAttachment | null;
   banner: Banner | null;
+  reason: string | null;
   messages: UiMessage[];
 }

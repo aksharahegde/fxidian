@@ -9,7 +9,7 @@ export const VIEW_TYPE = 'fxidian-chat';
 
 const JSPI_MESSAGE = 'fxidian needs a newer Obsidian (WebAssembly JSPI unavailable). Update Obsidian.';
 
-const isJspiDisabled = (s: ChatSnapshot): boolean => s.status === 'disabled' && s.banner === null && s.models.length === 0;
+const isJspiDisabled = (s: ChatSnapshot): boolean => s.status === 'disabled' && s.reason === 'jspi';
 const textOf = (m: UiMessage): string =>
   m.parts.flatMap((p) => (p.kind === 'text' ? [p.text] : [])).join('');
 
@@ -52,6 +52,7 @@ function mountTranscript(parent: HTMLElement, port: ChatControllerPort): Part {
 
 export class ChatView extends ItemView {
   private parts: Part[] = [];
+  private offStatus: (() => void) | null = null;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -74,24 +75,43 @@ export class ChatView extends ItemView {
   }
 
   override onOpen(): Promise<void> {
+    this.teardown();
+    this.contentEl.addClass('fxidian-view');
+    this.build(isJspiDisabled(this.port.snapshot()));
+    this.offStatus = this.port.events.on('status', (e) => {
+      if (e.status === 'disabled' && e.reason === 'jspi') this.build(true);
+    });
+    return Promise.resolve();
+  }
+
+  override onClose(): Promise<void> {
+    this.teardown();
+    return Promise.resolve();
+  }
+
+  private build(jspiDisabled: boolean): void {
+    this.disposeParts();
     const root = this.contentEl;
     root.empty();
-    root.addClass('fxidian-view');
-    if (isJspiDisabled(this.port.snapshot())) {
+    if (jspiDisabled) {
       root.createDiv({ cls: 'fxidian-disabled', text: JSPI_MESSAGE });
-      return Promise.resolve();
+      return;
     }
     this.parts = [
       mountHeader(root, this.port, this.openHistory),
       mountContextChip(root, this.app, this.port),
       mountTranscript(root, this.port),
     ];
-    return Promise.resolve();
   }
 
-  override onClose(): Promise<void> {
+  private disposeParts(): void {
     for (const part of this.parts) part.dispose();
     this.parts = [];
-    return Promise.resolve();
+  }
+
+  private teardown(): void {
+    this.offStatus?.();
+    this.offStatus = null;
+    this.disposeParts();
   }
 }

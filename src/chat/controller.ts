@@ -138,6 +138,7 @@ export class ChatController implements ChatControllerPort {
   }
 
   private emit(e: ChatViewEvent): void {
+    if (e.type === 'status') this.snap.reason = e.reason ?? null;
     this.state.apply(e);
     this.events.emit(e);
   }

@@ -11,5 +11,6 @@ export function initialSnapshot(): SnapshotFields {
     context: { path: null, include: true },
     selection: null,
     banner: null,
+    reason: null,
   };
 }

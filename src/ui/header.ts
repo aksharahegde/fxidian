@@ -3,6 +3,10 @@ import type { ChatControllerPort } from '../chat/port';
 import type { ModelOption } from '../chat/events';
 import { iconButton, mutedLine, type Part } from './dom';
 
+const logError = (err: unknown): void => {
+  console.error('fxidian:', err);
+};
+
 export function mountHeader(parent: HTMLElement, port: ChatControllerPort, openHistory: () => void): Part {
   const root = parent.createDiv({ cls: 'fxidian-header' });
   const bar = root.createDiv({ cls: 'fxidian-header-bar' });
@@ -10,11 +14,11 @@ export function mountHeader(parent: HTMLElement, port: ChatControllerPort, openH
   dropdown.selectEl.addClass('fxidian-model-select');
   const history = iconButton(bar, 'history', 'Chat history', openHistory);
   const create = iconButton(bar, 'plus', 'New chat', () => {
-    void port.newChat().catch(() => undefined);
+    void port.newChat().catch(logError);
   });
   const hint = mutedLine(root, '');
   dropdown.onChange((id) => {
-    void port.setModel(id).catch(() => undefined);
+    void port.setModel(id).catch(logError);
   });
 
   const initial = port.snapshot();
@@ -49,8 +53,10 @@ export function mountHeader(parent: HTMLElement, port: ChatControllerPort, openH
   const offs = [
     port.events.on('status', (e) => {
       generating = e.status === 'generating';
-      if (e.status === 'disabled') loading = false;
-      renderModels();
+      if (e.status === 'disabled' && loading) {
+        loading = false;
+        renderModels();
+      }
       renderDisabled();
     }),
     port.events.on('models', (e) => {

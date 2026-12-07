@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountHeader } from '../../src/ui/header';
 import { FakePort } from './fake-port';
 
@@ -23,6 +23,30 @@ describe('header', () => {
     expect([select().disabled, button('Chat history').disabled, button('New chat').disabled]).toEqual([true, true, true]);
     port.events.emit({ type: 'status', status: 'idle' });
     expect([select().disabled, button('Chat history').disabled, button('New chat').disabled]).toEqual([false, false, false]);
+  });
+  it('starts with controls disabled when opened while generating', () => {
+    const port = new FakePort({ models, selected: 'a', status: 'generating' });
+    mountHeader(host, port, () => undefined);
+    expect([select().disabled, button('Chat history').disabled, button('New chat').disabled]).toEqual([true, true, true]);
+  });
+  it('logs port failures instead of swallowing them', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const port = new FakePort({ models, selected: 'a' });
+    const err = new Error('boom');
+    port.newChat.mockRejectedValueOnce(err);
+    mountHeader(host, port, () => undefined);
+    button('New chat').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(spy).toHaveBeenCalledWith('fxidian:', err);
+    spy.mockRestore();
+  });
+  it('does not rebuild options on status events', () => {
+    const port = new FakePort({ models, selected: 'a' });
+    mountHeader(host, port, () => undefined);
+    const before = select().options[0];
+    port.events.emit({ type: 'status', status: 'generating' });
+    expect(select().options[0]).toBe(before);
   });
   it('labels no-tools models and selects the current one', () => {
     const port = new FakePort({ models, selected: 'b' });
