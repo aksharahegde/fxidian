@@ -1,5 +1,5 @@
 import type { ModelInfo } from '../ollama/models';
-import { missingModelHint, NO_TOOLS_HINT } from './banners';
+import { missingModelHint, modelSwitchBanner, NO_TOOLS_HINT } from './banners';
 import { checkConnection } from './connection';
 import type { ControllerDeps } from './controller-deps';
 import type { Banner, ChatViewEvent, ModelOption } from './events';
@@ -8,12 +8,16 @@ import type { SnapshotFields } from './snapshot';
 export class ModelCoordinator {
   private infos: ModelInfo[] = [];
   private fallbackFrom: string | null = null;
+  private userPicked = false;
+  private backendModel: string;
 
   constructor(
     private readonly deps: ControllerDeps,
     private readonly snap: SnapshotFields,
     private readonly emit: (e: ChatViewEvent) => void,
-  ) {}
+  ) {
+    this.backendModel = deps.settings().defaultModel;
+  }
 
   info(id: string): ModelInfo | undefined {
     return this.infos.find((m) => m.name === id);
@@ -26,9 +30,25 @@ export class ModelCoordinator {
   }
 
   async select(id: string): Promise<void> {
-    await this.deps.backend.setModel(id);
+    if (!(await this.syncBackend(id))) {
+      this.publish(this.snap.selected);
+      return;
+    }
+    this.userPicked = true;
     this.fallbackFrom = null;
     this.publish(id);
+  }
+
+  private async syncBackend(id: string): Promise<boolean> {
+    if (id === this.backendModel) return true;
+    try {
+      await this.deps.backend.setModel(id);
+      this.backendModel = id;
+      return true;
+    } catch (err) {
+      this.setBanner(modelSwitchBanner(err instanceof Error ? err.message : String(err)));
+      return false;
+    }
   }
 
   async refresh(): Promise<void> {
@@ -43,11 +63,15 @@ export class ModelCoordinator {
     const names = result.models.map((m) => m.name);
     const previous = this.snap.selected;
     const selected = [previous, defaultModel].find((n) => n !== null && names.includes(n)) ?? names[0] ?? null;
-    this.fallbackFrom = names.includes(defaultModel) || selected === previous ? null : defaultModel;
-    if (selected !== null && selected !== previous && selected !== defaultModel) await this.deps.backend.setModel(selected);
+    if (previous !== null && !names.includes(previous)) this.userPicked = false;
     this.setBanner(null);
     this.setStatus('idle');
-    this.publish(selected);
+    let shown = selected;
+    if (selected !== null && !(await this.syncBackend(selected))) {
+      shown = names.includes(this.backendModel) ? this.backendModel : previous;
+    }
+    this.fallbackFrom = !names.includes(defaultModel) && !this.userPicked ? defaultModel : null;
+    this.publish(shown);
   }
 
   private publish(selected: string | null): void {

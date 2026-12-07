@@ -6,6 +6,9 @@ export class FakeBackend implements ChatBackend {
   sends: Array<{ text: string; ctx: PromptContext }> = [];
   resets: Array<{ seed: SessionSeed | undefined; sessionId: string }> = [];
 
+  setModels: string[] = [];
+  setModelError: Error | null = null;
+
   constructor(public script: Step[] = []) {}
 
   async *send(text: string, ctx: PromptContext, signal: AbortSignal): AsyncIterable<ChatEvent> {
@@ -25,7 +28,9 @@ export class FakeBackend implements ChatBackend {
     }
   }
 
-  setModel(): Promise<void> {
+  setModel(id: string): Promise<void> {
+    if (this.setModelError) return Promise.reject(this.setModelError);
+    this.setModels.push(id);
     return Promise.resolve();
   }
 

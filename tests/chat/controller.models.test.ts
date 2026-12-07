@@ -62,20 +62,55 @@ describe('ChatController models', () => {
   });
 
   it('never writes the default model setting on setModel', async () => {
-    const { controller } = makeController([], { client: list(tools, plain) });
+    const { controller, cfg } = makeController([], { client: list(tools, plain) });
     await controller.refreshModels();
     await controller.setModel('gemma:2b');
     expect(controller.snapshot().selected).toBe('gemma:2b');
+    expect(cfg.defaultModel).toBe('qwen3:8b');
   });
 
   it('ignores setModel while generating', async () => {
-    const { controller } = makeController(['hold'], { client: list(tools, plain) });
+    const { controller, backend } = makeController(['hold'], { client: list(tools, plain) });
     await controller.refreshModels();
     const sending = controller.send('hi');
-    await new Promise((r) => setTimeout(r, 10));
     await controller.setModel('gemma:2b');
     expect(controller.snapshot().selected).toBe('qwen3:8b');
+    expect(backend.setModels).toEqual([]);
     controller.stop();
     await sending;
+  });
+
+  it('resyncs the backend to the default when the picked model disappears', async () => {
+    let installed = [tools, plain];
+    const { controller, backend } = makeController([], { client: { listModels: () => Promise.resolve(installed) } });
+    await controller.refreshModels();
+    await controller.setModel('gemma:2b');
+    installed = [tools];
+    await controller.refreshModels();
+    expect(controller.snapshot().selected).toBe('qwen3:8b');
+    expect(backend.setModels).toEqual(['gemma:2b', 'qwen3:8b']);
+  });
+
+  it('reverts the selection and shows a banner when setModel throws', async () => {
+    const { controller, backend } = makeController([], { client: list(tools, plain) });
+    await controller.refreshModels();
+    backend.setModelError = new Error('boom');
+    await expect(controller.setModel('gemma:2b')).resolves.toBeUndefined();
+    expect(controller.snapshot().selected).toBe('qwen3:8b');
+    expect(controller.snapshot().banner).toEqual({ kind: 'error', message: "Couldn't switch model: boom", actions: ['retry'] });
+  });
+
+  it('keeps status idle and shows a banner when refresh cannot sync the backend', async () => {
+    const { controller, backend } = makeController([], { client: list(plain), settings: { defaultModel: 'llama3:8b' } });
+    backend.setModelError = new Error('nope');
+    await expect(controller.refreshModels()).resolves.toBeUndefined();
+    expect(controller.snapshot()).toMatchObject({ status: 'idle', banner: { message: "Couldn't switch model: nope" } });
+  });
+
+  it('keeps the missing-model hint across refreshes while the default is missing', async () => {
+    const { controller } = makeController([], { client: list(plain), settings: { defaultModel: 'llama3:8b' } });
+    await controller.refreshModels();
+    await controller.refreshModels();
+    expect(controller.snapshot().modelHint).toBe('llama3:8b not installed, using gemma:2b.');
   });
 });

@@ -16,6 +16,7 @@ export interface HarnessOverrides {
 export function makeController(script: Step[], over: HarnessOverrides = {}) {
   const backend = new FakeBackend(script);
   const channel = new ApprovalChannel();
+  const cfg = parseSettings({ defaultModel: 'qwen3:8b', ...over.settings });
   let n = 0;
   const controller = new ChatController({
     backend,
@@ -23,7 +24,7 @@ export function makeController(script: Step[], over: HarnessOverrides = {}) {
     store: {} as ChatStore,
     channel,
     approver: new SessionApprover(() => Promise.resolve({ approved: true, autoApplyRest: false }), () => false, () => undefined),
-    settings: () => parseSettings({ defaultModel: 'qwen3:8b', ...over.settings }),
+    settings: () => cfg,
     probeStreaming: over.probeStreaming ?? (() => Promise.resolve()),
     lastChatId: { get: () => null, set: () => Promise.resolve() },
     notify: () => undefined,
@@ -34,5 +35,5 @@ export function makeController(script: Step[], over: HarnessOverrides = {}) {
   for (const type of ['status', 'message-added', 'text-delta', 'tool', 'turn-ended', 'announce', 'selection', 'models', 'model-hint', 'banner'] as const) {
     controller.events.on(type, (e) => seen.push(e));
   }
-  return { controller, backend, channel, seen };
+  return { controller, backend, channel, seen, cfg };
 }

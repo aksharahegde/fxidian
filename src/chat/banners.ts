@@ -26,3 +26,7 @@ export function noModelsBanner(): Banner {
 export const NO_TOOLS_HINT = "This model can't use tools: no note edits or search.";
 
 export const missingModelHint = (model: string, current: string): string => `${model} not installed, using ${current}.`;
+
+export function modelSwitchBanner(reason: string): Banner {
+  return { kind: 'error', message: `Couldn't switch model: ${reason}`, actions: ['retry'] };
+}
