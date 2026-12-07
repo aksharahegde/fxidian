@@ -1,6 +1,6 @@
 import { requestUrl } from 'obsidian';
 import type { z } from 'zod';
-import { OllamaResponseError, OllamaUnreachableError } from './errors';
+import { OllamaCorsError, OllamaResponseError, OllamaUnreachableError } from './errors';
 import { contextFromModelInfo, fromTagEntry, toModelInfo, type ModelInfo } from './models';
 import { ShowResponseSchema, TagsResponseSchema } from './schemas';
 
@@ -8,7 +8,19 @@ export class OllamaClient {
   constructor(
     private readonly baseUrl: () => string,
     private readonly request: typeof requestUrl = requestUrl,
+    private readonly streamFetch: typeof fetch = (input, init) => fetch(input, init),
   ) {}
+
+  async probeStreamingFetch(): Promise<void> {
+    let res: Response;
+    try {
+      res = await this.streamFetch(this.baseUrl().replace(/\/+$/, '') + '/api/tags');
+    } catch (err) {
+      if (err instanceof TypeError) throw new OllamaCorsError();
+      throw new OllamaUnreachableError(err instanceof Error ? err.message : undefined);
+    }
+    if (!res.ok) throw new OllamaUnreachableError(`Ollama returned HTTP ${String(res.status)}`);
+  }
 
   async listModels(): Promise<ModelInfo[]> {
     const tags = await this.call('/api/tags', 'GET', TagsResponseSchema);

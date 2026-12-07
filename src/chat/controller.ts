@@ -1,14 +1,16 @@
 import type { ToolOutcome } from '../approval/channel';
 import type { PromptContext } from '../backend/types';
+import type { ModelInfo } from '../ollama/models';
 import { OllamaCorsError, OllamaUnreachableError } from '../ollama/errors';
 import { corsBanner, unreachableBanner } from './banners';
 import type { ControllerDeps } from './controller-deps';
 import { Emitter } from './emitter';
-import type { Banner, ChatSnapshot, ChatViewEvent, ModelOption, SelectionAttachment, UiPart } from './events';
+import type { ChatSnapshot, ChatViewEvent, SelectionAttachment, UiPart } from './events';
 import { MessageState } from './message-state';
+import { ModelCoordinator } from './models';
 import { initialSnapshot, type SnapshotFields } from './snapshot';
 import { ToolCallTracker } from './tool-tracker';
-import { runTurn } from './turn-runner';
+import { runTurn, type TurnResult } from './turn-runner';
 
 export type { ControllerDeps } from './controller-deps';
 
@@ -20,10 +22,12 @@ export class ChatController {
   private snap: SnapshotFields = initialSnapshot();
   private abort: AbortController | null = null;
   private chatId: string;
+  private readonly models: ModelCoordinator;
   private readonly offReport: () => void;
 
   constructor(private readonly deps: ControllerDeps) {
     this.chatId = deps.newId();
+    this.models = new ModelCoordinator(deps, this.snap, (e) => { this.emit(e); });
     this.offReport = deps.channel.onReport((e) => { this.onOutcome(e.callId, e.name, e.outcome); });
   }
 
@@ -61,19 +65,15 @@ export class ChatController {
 
   async setModel(id: string): Promise<void> {
     if (this.abort) return;
-    await this.deps.backend.setModel(id);
-    this.snap.selected = id;
-    this.emit({ type: 'models', models: this.snap.models, selected: id });
+    await this.models.select(id);
   }
 
-  async refreshModels(): Promise<void> {
-    const infos = await this.deps.client.listModels();
-    const models: ModelOption[] = infos.map((m) => ({ id: m.name, label: m.name, supportsTools: m.supportsTools }));
-    const preferred = this.deps.settings().defaultModel;
-    const pick = [this.snap.selected, preferred].find((id) => models.some((m) => m.id === id));
-    const selected = pick ?? models[0]?.id ?? null;
-    Object.assign(this.snap, { models, selected });
-    this.emit({ type: 'models', models, selected });
+  refreshModels(): Promise<void> {
+    return this.models.refresh();
+  }
+
+  modelInfo(id: string): ModelInfo | undefined {
+    return this.models.info(id);
   }
 
   async newChat(): Promise<void> {
@@ -99,20 +99,23 @@ export class ChatController {
     this.addMessage('user', [{ kind: 'text', text }], selection);
     this.attachSelection(null);
     const reply = this.addMessage('assistant', [], undefined, this.snap.selected ?? this.deps.settings().defaultModel);
-    let result = 'error';
+    let result: TurnResult = 'error';
     try {
       result = await runTurn({
         backend: this.deps.backend, text, ctx, signal: abort.signal, messageId: reply,
         tracker: this.tracker, outcomes: this.outcomes, emit: (e) => { this.emit(e); },
       });
     } catch (err) {
-      if (err instanceof OllamaCorsError) this.showBanner(corsBanner());
-      else if (err instanceof OllamaUnreachableError) this.showBanner(unreachableBanner(this.deps.settings().ollamaBaseUrl));
+      if (err instanceof OllamaCorsError) this.models.setBanner(corsBanner());
+      else if (err instanceof OllamaUnreachableError) this.models.setBanner(unreachableBanner(this.deps.settings().ollamaBaseUrl));
     } finally {
       this.abort = null;
       this.setStatus('idle');
     }
-    if (result === 'complete') this.emit({ type: 'announce', text: 'Assistant replied' });
+    if (result === 'complete') {
+      this.models.setBanner(null);
+      this.emit({ type: 'announce', text: 'Assistant replied' });
+    }
     if (result === 'stopped') this.emit({ type: 'announce', text: 'Stopped' });
   }
 
@@ -124,11 +127,6 @@ export class ChatController {
     if (!found) return;
     const status = outcome === 'failed' ? 'error' : outcome;
     this.emit({ type: 'tool', messageId: found.messageId, tool: { ...found.tool, status } });
-  }
-
-  private showBanner(banner: Banner): void {
-    this.snap.banner = banner;
-    this.emit({ type: 'banner', banner });
   }
 
   private addMessage(role: 'user' | 'assistant', parts: UiPart[], selection?: SelectionAttachment, model?: string): string {

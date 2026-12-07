@@ -7,25 +7,31 @@ import type { OllamaClient } from '../../src/ollama/client';
 import type { ChatStore } from '../../src/history/types';
 import { FakeBackend, type Step } from './fake-backend';
 
-export function makeController(script: Step[]) {
+export interface HarnessOverrides {
+  client?: Pick<OllamaClient, 'listModels'>;
+  probeStreaming?: () => Promise<void>;
+  settings?: Record<string, unknown>;
+}
+
+export function makeController(script: Step[], over: HarnessOverrides = {}) {
   const backend = new FakeBackend(script);
   const channel = new ApprovalChannel();
   let n = 0;
   const controller = new ChatController({
     backend,
-    client: { listModels: () => Promise.resolve([]) } as unknown as OllamaClient,
+    client: (over.client ?? { listModels: () => Promise.resolve([]) }) as unknown as OllamaClient,
     store: {} as ChatStore,
     channel,
     approver: new SessionApprover(() => Promise.resolve({ approved: true, autoApplyRest: false }), () => false, () => undefined),
-    settings: () => parseSettings({ defaultModel: 'qwen3:8b' }),
-    probeStreaming: () => Promise.resolve(),
+    settings: () => parseSettings({ defaultModel: 'qwen3:8b', ...over.settings }),
+    probeStreaming: over.probeStreaming ?? (() => Promise.resolve()),
     lastChatId: { get: () => null, set: () => Promise.resolve() },
     notify: () => undefined,
     now: () => new Date(0),
     newId: () => `id${String(++n)}`,
   });
   const seen: ChatViewEvent[] = [];
-  for (const type of ['status', 'message-added', 'text-delta', 'tool', 'turn-ended', 'announce', 'selection'] as const) {
+  for (const type of ['status', 'message-added', 'text-delta', 'tool', 'turn-ended', 'announce', 'selection', 'models', 'model-hint', 'banner'] as const) {
     controller.events.on(type, (e) => seen.push(e));
   }
   return { controller, backend, channel, seen };
