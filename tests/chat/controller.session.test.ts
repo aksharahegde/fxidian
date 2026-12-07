@@ -131,11 +131,11 @@ describe('ChatController sessions', () => {
     await controller.send('bad');
     backend.script = ['hold'];
     const sending = controller.send('again');
-    await Promise.resolve();
+    const retrying = controller.retry();
+    await retrying;
     const loadedBefore = seen.filter((e) => e.type === 'chat-loaded').length;
     await controller.newChat();
     await controller.loadChat('old');
-    await controller.retry();
     expect(backend.resets).toEqual([]);
     expect(backend.sends.map((x) => x.text)).toEqual(['bad', 'again']);
     expect(store.loads).toEqual([]);
@@ -220,6 +220,15 @@ describe('ChatController sessions', () => {
     await controller.newChat();
     expect(controller.snapshot().context.include).toBe(false);
     expect(notices).toEqual(["Couldn't start new chat: nope"]);
+  });
+
+  it('keeps the fallback hint after loading an installed model, since a load is not a manual pick', async () => {
+    const { controller, store } = makeController([], { client: list(info('qwen3:8b')), settings: { defaultModel: 'gone:1b' } });
+    store.chats.set('old', stored());
+    await controller.refreshModels();
+    await controller.loadChat('old');
+    await controller.refreshModels();
+    expect(controller.snapshot().modelHint).toBe('gone:1b not installed, using qwen3:8b.');
   });
 
   it('loadChat does not show a missing-model hint when no models are known', async () => {

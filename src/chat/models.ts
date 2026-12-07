@@ -39,8 +39,9 @@ export class ModelCoordinator {
     const { selected } = this.snap;
     if (model === '' || this.infos.length === 0) return;
     if (this.info(model)) {
-      this.fallbackFrom = null;
-      this.publish((await this.syncBackend(model)) ? model : selected);
+      const synced = await this.syncBackend(model);
+      if (synced) this.fallbackFrom = null;
+      this.publish(synced ? model : selected);
       return;
     }
     if (selected === null || selected === model) return;
