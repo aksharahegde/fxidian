@@ -1,0 +1,68 @@
+.fxidian-diff-modal .fxidian-diff-stats {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-bottom: var(--size-4-2);
+}
+
+.fxidian-diff-modal .fxidian-diff-body {
+  max-height: 60vh;
+  overflow: auto;
+  font-family: var(--font-monospace);
+  font-size: var(--font-smallest);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+
+.fxidian-diff-modal .fxidian-diff-row {
+  display: flex;
+  gap: var(--size-4-2);
+  padding: 0 var(--size-4-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fxidian-diff-modal .fxidian-diff-marker {
+  flex: none;
+  color: var(--text-faint);
+  user-select: none;
+}
+
+.fxidian-diff-modal .fxidian-diff-add {
+  background-color: var(--background-modifier-success);
+}
+
+.fxidian-diff-modal .fxidian-diff-del {
+  background-color: var(--background-modifier-error);
+}
+
+.fxidian-diff-modal .fxidian-diff-add .fxidian-diff-word {
+  background-color: color-mix(in srgb, var(--background-modifier-success) 60%, var(--text-success));
+}
+
+.fxidian-diff-modal .fxidian-diff-del .fxidian-diff-word {
+  background-color: color-mix(in srgb, var(--background-modifier-error) 60%, var(--text-error));
+}
+
+.fxidian-diff-modal .fxidian-diff-collapsed {
+  color: var(--text-muted);
+  background-color: var(--background-secondary);
+  cursor: pointer;
+}
+
+.fxidian-diff-modal .fxidian-diff-collapsed:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.fxidian-diff-modal .fxidian-diff-auto {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+}
+
+.fxidian-diff-modal .fxidian-diff-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-3);
+}

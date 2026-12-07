@@ -1,0 +1,145 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+import { Modal } from 'obsidian';
+import type { App } from 'obsidian';
+import { createModalPrompt } from '../../src/approval/diff-modal';
+import type { ApprovalRequest } from '../../src/approval/approver';
+
+const app = {} as unknown as App;
+const openSpy = vi.spyOn(Modal.prototype, 'open');
+interface TestScope {
+  trigger(key: string): void;
+}
+const scopeOf = (index: number): TestScope => {
+  const modal = openSpy.mock.contexts[index] as Modal;
+  return modal.scope as unknown as TestScope;
+};
+const req = (over: Partial<ApprovalRequest> = {}): ApprovalRequest => ({
+  tool: 'edit_note',
+  path: 'a.md',
+  before: 'one\ntwo\nthree\n',
+  after: 'one\nTWO\nthree\nfour\n',
+  callId: 'c1',
+  ...over,
+});
+const modals = (): HTMLElement[] => [...document.body.querySelectorAll<HTMLElement>('.fxidian-diff-modal')];
+const title = (): string | null | undefined => document.body.querySelector('.modal-title')?.textContent;
+const tick = async (): Promise<void> => {
+  for (let i = 0; i < 4; i++) await Promise.resolve();
+};
+const button = (label: string): HTMLElement => {
+  const found = [...document.body.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent === label);
+  if (!found) throw new Error('missing button ' + label);
+  return found;
+};
+
+beforeEach(() => {
+  document.body.empty();
+  openSpy.mockClear();
+});
+
+test('Apply resolves approved without auto-apply', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  button('Apply').click();
+  expect(await p).toEqual({ approved: true, autoApplyRest: false });
+  expect(modals()).toHaveLength(0);
+});
+
+test('checkbox then Apply sets autoApplyRest', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  const box = document.body.querySelector<HTMLInputElement>('input[type=checkbox]');
+  if (!box) throw new Error('no checkbox');
+  box.checked = true;
+  box.dispatchEvent(new Event('change'));
+  button('Apply').click();
+  expect(await p).toEqual({ approved: true, autoApplyRest: true });
+});
+
+test('Reject resolves not approved', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  button('Reject').click();
+  expect(await p).toEqual({ approved: false, autoApplyRest: false });
+});
+
+test('title, stats and copy', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  expect(title()).toBe('Edit a.md');
+  expect(document.body.querySelector('.fxidian-diff-stats')?.textContent).toBe('+2 \u{2212}1');
+  expect(document.body.textContent).toContain('Apply future edits in this chat without asking');
+  expect(button('Apply').classList.contains('mod-cta')).toBe(true);
+  button('Reject').click();
+  await p;
+});
+
+test('create title', async () => {
+  const p = createModalPrompt(app)(req({ tool: 'create_note', path: 'n.md', before: '' }));
+  await tick();
+  expect(title()).toBe('Create n.md');
+  button('Reject').click();
+  await p;
+});
+
+test('Enter approves', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  scopeOf(0).trigger('Enter');
+  expect(await p).toEqual({ approved: true, autoApplyRest: false });
+  expect(modals()).toHaveLength(0);
+});
+
+test('Escape rejects', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  scopeOf(0).trigger('Escape');
+  expect(await p).toEqual({ approved: false, autoApplyRest: false });
+});
+
+test('close without a choice rejects', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  (openSpy.mock.contexts[0] as Modal).close();
+  expect(await p).toEqual({ approved: false, autoApplyRest: false });
+});
+
+test('collapsed row expands in place', async () => {
+  const lines = Array.from({ length: 30 }, (_, i) => `line${String(i)}`);
+  const after = [...lines.slice(0, 15), 'changed', ...lines.slice(16)].join('\n');
+  const p = createModalPrompt(app)(req({ before: lines.join('\n'), after }));
+  await tick();
+  const collapsed = document.body.querySelectorAll<HTMLElement>('.fxidian-diff-collapsed');
+  expect(collapsed.length).toBeGreaterThan(0);
+  expect(collapsed[0]?.textContent).toMatch(/^\S \d+ unchanged lines$/);
+  const rowsBefore = document.body.querySelectorAll('.fxidian-diff-row').length;
+  collapsed[0]?.click();
+  expect(document.body.querySelectorAll('.fxidian-diff-collapsed').length).toBe(collapsed.length - 1);
+  expect(document.body.querySelectorAll('.fxidian-diff-row').length).toBeGreaterThan(rowsBefore);
+  button('Reject').click();
+  await p;
+});
+
+test('queued prompts open one at a time', async () => {
+  const prompt = createModalPrompt(app);
+  const first = prompt(req({ path: 'one.md' }));
+  const second = prompt(req({ path: 'two.md' }));
+  await tick();
+  expect(modals()).toHaveLength(1);
+  expect(title()).toBe('Edit one.md');
+  button('Apply').click();
+  await first;
+  await tick();
+  expect(modals()).toHaveLength(1);
+  expect(title()).toBe('Edit two.md');
+  button('Reject').click();
+  expect(await second).toEqual({ approved: false, autoApplyRest: false });
+});
+
+test('Apply has focus after open', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  expect(document.activeElement).toBe(button('Apply'));
+  button('Reject').click();
+  await p;
+});
