@@ -139,7 +139,7 @@ Rewrote the intro to two sentences...
 - Writes: `vault.process` on the chat file after each `turn.result` resolves; create on first turn only (no empty files). Failed turns are not written; stopped turns are written with their partial text.
 - **Restoring the model's memory**, in order:
   1. Checkpoint sidecar `<pluginDir>/checkpoints/<id>.bin` (written with the Markdown, via `adapter.writeBinary`). Used when present and libfx accepts it.
-  2. On `FxJournalVersionError`, missing or stale sidecar (chat file `updated` newer than sidecar mtime, i.e. edited by hand): seed from transcript. Prior messages are rendered into `instructions` as "Previous conversation", trimmed oldest-first to fit 64 KiB and ~50% of model context.
+  2. On `FxJournalVersionError`, missing or stale sidecar (chat file `updated` newer than sidecar mtime, i.e. edited by hand): seed from transcript. Prior messages are rendered into `instructions` as "Previous conversation", trimmed oldest-first to fit 64 KiB and 40% of the effective context window.
 - Sidecars are a cache: deleting them loses nothing visible. Prune sidecars whose chat file no longer exists on load. Delete chat removes both.
 - Chat folder is excluded from `search_notes` and is write-protected for the vault tools (model cannot edit chat logs).
 
@@ -153,7 +153,7 @@ Rewrote the intro to two sentences...
 - **History**: chat file renamed/moved -> resolve by frontmatter `id` via `metadataCache`, not path. Chat file deleted while open -> next autosave recreates it. Two Obsidian windows -> last write wins (acceptable, documented).
 - **Active file drift**: capture active file path at send time; tools default to that path, not whatever is active when the tool runs.
 - **Concurrency**: one turn at a time; Stop -> `AbortController.abort()` -> `turn.cancel()`. Model switch/New disabled while generating.
-- **Large notes**: trim context to ~60% of model context window; tell model to use `read_note` for more.
+- **Large notes**: trim the note to 40% of the effective context window (`numCtx` or min(model context, 8192)); the resume transcript gets another 40%, so note plus history stay under 80%. Re-attach the active note only when its path or content changed since the last turn; tell model to use `read_note` for more.
 - **Small models**: tool-calling flaky on <7B. Show capability warning; keep tool count small (5).
 - **Unload**: abort turn, `engine.close()`, detach views.
 - **Undo**: Obsidian editor history + File Recovery core plugin cover bad writes; diff modal is the primary guard.
