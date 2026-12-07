@@ -4,26 +4,38 @@ const ESCAPED = new RegExp(`^\\\\+${MARKERS}`);
 
 const MARK = '\u{2060}';
 const MARK_RUN = /\u{2060}+/gu;
-const FENCE_WITH_INFO = /(?<!`)`{3,}(?!`)(?=[ \t]*\S)|(?<!~)~{3,}(?!~)(?=[ \t]*\S)/g;
+const FENCE_RUN = /(?<!`)`{3,}(?!`)|(?<!~)~{3,}(?!~)/g;
+// Only Dataview's default inline prefixes ("=" and "$=") are handled.
 const INLINE_QUERY = /(?<!`)`+(?!`)(?=[\s>]*\$?=)/g;
+const TAG_OPEN = /<(?=[A-Za-z/%])/g;
 
-function escapeMarkers(s: string): string {
+const addMark = (run: string): string => run + MARK;
+
+export function neutralize(s: string): string {
   return s
+    .split(MARK)
+    .join(MARK + MARK)
+    .replace(FENCE_RUN, addMark)
+    .replace(INLINE_QUERY, addMark)
+    .replace(TAG_OPEN, addMark);
+}
+
+export function restore(s: string): string {
+  return s.replace(MARK_RUN, (run) => MARK.repeat(Math.floor(run.length / 2)));
+}
+
+export function escapeBody(s: string): string {
+  return neutralize(s)
     .split('\n')
     .map((line) => (NEEDS_ESCAPE.test(line) ? `\\${line}` : line))
     .join('\n');
 }
 
-export function escapeBody(s: string): string {
-  return escapeMarkers(s.split(MARK).join(MARK + MARK))
-    .replace(FENCE_WITH_INFO, (run) => run + MARK)
-    .replace(INLINE_QUERY, (run) => run + MARK);
-}
-
 export function unescapeBody(s: string): string {
-  const lines = s
-    .split('\n')
-    .map((line) => (ESCAPED.test(line) ? line.slice(1) : line))
-    .join('\n');
-  return lines.replace(MARK_RUN, (run) => MARK.repeat(Math.floor(run.length / 2)));
+  return restore(
+    s
+      .split('\n')
+      .map((line) => (ESCAPED.test(line) ? line.slice(1) : line))
+      .join('\n'),
+  );
 }

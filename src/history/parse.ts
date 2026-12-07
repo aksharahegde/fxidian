@@ -1,4 +1,4 @@
-import { unescapeBody } from './escape';
+import { restore, unescapeBody } from './escape';
 import { readFrontmatter } from './frontmatter';
 import type { StoredChat, StoredMessage, StoredTool } from './types';
 import { TOOL_NAMES, type ToolName } from '../tools/names';
@@ -31,7 +31,7 @@ function parseUserBody(lines: string[]): Pick<StoredMessage, 'text' | 'selection
   if (lines[i] === '') i++;
   return {
     text: lines.slice(i).join('\n'),
-    selection: { notePath: `${head[1] ?? ''}.md`, text: quoted.join('\n') },
+    selection: { notePath: `${head[1] ?? ''}.md`, text: restore(quoted.join('\n')) },
   };
 }
 
@@ -48,7 +48,7 @@ function parseAssistantBody(lines: string[]): { text: string; tools: StoredTool[
       name,
       outcome: tool[3] as StoredTool['outcome'],
     };
-    if (tool[2]) entry.target = tool[2];
+    if (tool[2]) entry.target = restore(tool[2]);
     tools.push(entry);
     i += 2;
   }

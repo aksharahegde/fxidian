@@ -12,6 +12,16 @@ const dangerous = [
   '`$= dv.x`',
   '`\u{a0}= x`',
   '> `\n> = x`',
+  '`\n>= x`',
+  `${T}\u{a0}dataview`,
+  `${T}\u{feff}dataviewjs`,
+  `${T}\u{3000}dataviewjs`,
+  `${T}\u{2002}dataviewjs`,
+  `${T}\r\ndataviewjs`,
+  '<code>$= dv.x</code>',
+  '<CODE>&#61; x</code>',
+  '<%* tR += 1 %>',
+  'a\r\n```js\r\n=x',
 ];
 const corpus = [
   'plain text',
@@ -32,7 +42,33 @@ describe('escapeBody executable markdown', () => {
     const out = escapeBody(s);
     expect(out).not.toMatch(/(`{3,}|~{3,})[ \t]*dataview/);
     expect(out).not.toMatch(/`+[\s>]*\$?=/);
+    expect(out).not.toMatch(/`{3}(?!\u{2060})|~{3}(?!\u{2060})|<[cC%]/u);
     expect(out).toContain(E);
+  });
+});
+
+describe('selections and tool targets', () => {
+  it('neutralizes and restores both', () => {
+    const selection = { notePath: 'A.md', text: `${T}dataviewjs\nx\n${T}` };
+    const target = '`$= dv.x`';
+    const c: StoredChat = {
+      id: 'abc',
+      title: 't',
+      model: 'm',
+      created: new Date(2026, 11, 7, 9, 0),
+      updated: new Date(2026, 11, 7, 10, 0),
+      context: null,
+      messages: [
+        { role: 'user', time: new Date(2026, 11, 7, 9, 1), text: 'hi', tools: [], selection },
+        { role: 'assistant', time: new Date(2026, 11, 7, 9, 2), model: 'm', text: 'ok', tools: [{ callId: 'c1', name: 'read_note', target, outcome: 'done' }] },
+      ],
+    };
+    const file = serializeChat(c);
+    expect(file).not.toMatch(/`{3}dataview/);
+    expect(file).not.toMatch(/`+[\s>]*\$?=/);
+    const parsed = parseChat(file);
+    expect(parsed.ok && parsed.chat.messages[0]?.selection).toEqual(selection);
+    expect(parsed.ok && parsed.chat.messages[1]?.tools[0]?.target).toBe(target);
   });
 });
 

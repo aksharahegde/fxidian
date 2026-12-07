@@ -1,4 +1,4 @@
-import { escapeBody } from './escape';
+import { escapeBody, neutralize } from './escape';
 import { buildFrontmatter } from './frontmatter';
 import type { StoredChat, StoredMessage } from './types';
 
@@ -9,7 +9,7 @@ const clock = (d: Date): string => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 function userBody(m: StoredMessage): string {
   const text = escapeBody(m.text);
   if (!m.selection) return text;
-  const quoted = m.selection.text.split('\n').map((l) => `> ${l}`);
+  const quoted = neutralize(m.selection.text).split('\n').map((l) => `> ${l}`);
   const head = `> [!quote] Selection from [[${stripMd(m.selection.notePath)}]]`;
   return `${[head, ...quoted].join('\n')}\n\n${text}`;
 }
@@ -18,7 +18,7 @@ function assistantBody(m: StoredMessage): string {
   const text = escapeBody(m.text);
   if (m.tools.length === 0) return text;
   const callouts = m.tools.flatMap((t) => {
-    const target = t.target ? ` ${t.target.replace(/\s+/g, ' ')}` : '';
+    const target = t.target ? ` ${neutralize(t.target.replace(/\s+/g, ' '))}` : '';
     return [`> [!tool]- ${t.name}${target} (${t.outcome})`, `> id: ${t.callId}`];
   });
   return `${callouts.join('\n')}\n\n${text}`;
