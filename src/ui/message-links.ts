@@ -8,6 +8,7 @@ function linkOf(evt: Event): { el: HTMLElement; href: string } | null {
 
 export function bindInternalLinks(owner: Component, root: HTMLElement, app: App, sourcePath: string, hoverParent: HoverParent): void {
   const open = (evt: MouseEvent): void => {
+    if (evt.type === 'auxclick' && evt.button !== 1) return;
     const link = linkOf(evt);
     if (!link) return;
     evt.preventDefault();

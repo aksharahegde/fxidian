@@ -147,6 +147,9 @@ describe('MessageBlock', () => {
     a.dispatchEvent(aux);
     expect(aux.defaultPrevented).toBe(true);
     expect(openLinkText).toHaveBeenCalledWith('Target', 'snap/path.md', false);
+    openLinkText.mockClear();
+    a.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 2 }));
+    expect(openLinkText).not.toHaveBeenCalled();
     a.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     expect(trigger).toHaveBeenCalledWith('hover-link', expect.objectContaining({ source: 'fxidian', linktext: 'Target', sourcePath: 'snap/path.md' }));
   });
