@@ -223,3 +223,35 @@ test('diff failure shows error, disables Apply, keeps Reject and queue moving', 
   button('Reject').click();
   await second;
 });
+
+const ackBox = (): HTMLInputElement | null =>
+  [...document.body.querySelectorAll<HTMLLabelElement>('label')]
+    .find((l) => l.textContent === 'Apply changes not shown in this preview')
+    ?.querySelector('input') ?? null;
+const hugeReq = (): ApprovalRequest =>
+  req({ before: '', after: Array.from({ length: 2500 }, (_, i) => `n${String(i)}`).join('\n') });
+
+test('truncated diff gates Apply behind acknowledgement', async () => {
+  const p = createModalPrompt(app)(hugeReq());
+  await tick();
+  const box = ackBox();
+  expect(box?.checked).toBe(false);
+  expect((button('Apply') as HTMLButtonElement).disabled).toBe(true);
+  button('Apply').click();
+  scopeOf(0).trigger('Enter');
+  expect(modals()).toHaveLength(1);
+  if (!box) throw new Error('no ack');
+  box.checked = true;
+  box.dispatchEvent(new Event('change'));
+  expect((button('Apply') as HTMLButtonElement).disabled).toBe(false);
+  button('Apply').click();
+  expect(await p).toEqual({ approved: true, autoApplyRest: false });
+});
+
+test('untruncated diff has no acknowledgement checkbox', async () => {
+  const p = createModalPrompt(app)(req());
+  await tick();
+  expect(ackBox()).toBeNull();
+  button('Reject').click();
+  await p;
+});

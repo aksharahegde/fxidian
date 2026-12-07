@@ -7,7 +7,7 @@ import { renderDiff } from './diff-view';
 class DiffModal extends Modal {
   private decided = false;
   private autoApplyRest = false;
-  private applyBtn: HTMLElement | null = null;
+  private applyBtn: HTMLButtonElement | null = null;
 
   constructor(
     app: App,
@@ -32,14 +32,18 @@ class DiffModal extends Modal {
     this.titleEl.setText(`${req.tool === 'create_note' ? 'Create' : 'Edit'} ${req.path}`);
     contentEl.empty();
     let failure: string | null = null;
+    let truncated = false;
     try {
       const model = buildDiff(req.before, req.after);
       contentEl.createDiv({ cls: 'fxidian-diff-stats', text: `+${String(model.added)} \u{2212}${String(model.removed)}` });
       renderDiff(contentEl.createDiv({ cls: 'fxidian-diff-body' }), model);
+      truncated = model.truncatedLines > 0;
     } catch (err) {
       failure = err instanceof Error ? err.message : String(err);
       contentEl.createDiv({ cls: 'fxidian-diff-error', text: `Could not render diff: ${failure}` });
     }
+
+    const ack = truncated ? this.renderAck(contentEl) : null;
 
     const label = contentEl.createEl('label', { cls: 'fxidian-diff-auto' });
     const box = label.createEl('input', { attr: { type: 'checkbox' } });
@@ -55,7 +59,10 @@ class DiffModal extends Modal {
     });
     const apply = buttons.createEl('button', { cls: 'mod-cta', text: 'Apply' });
     this.applyBtn = apply;
-    if (failure !== null) apply.disabled = true;
+    apply.disabled = failure !== null || truncated;
+    ack?.addEventListener('change', () => {
+      apply.disabled = !ack.checked;
+    });
     apply.addEventListener('click', () => {
       this.decide(true);
     });
@@ -68,12 +75,20 @@ class DiffModal extends Modal {
 
   private enterTargetsApply(): boolean {
     const active = document.activeElement;
-    if (this.applyBtn === null || (this.applyBtn as HTMLButtonElement).disabled) return false;
+    if (this.applyBtn === null || this.applyBtn.disabled) return false;
     return active === this.applyBtn || active === this.modalEl || active === this.contentEl || active === document.body;
+  }
+
+  private renderAck(parent: HTMLElement): HTMLInputElement {
+    const label = parent.createEl('label', { cls: 'fxidian-diff-auto fxidian-diff-ack' });
+    const box = label.createEl('input', { attr: { type: 'checkbox' } });
+    label.createSpan({ text: 'Apply changes not shown in this preview' });
+    return box;
   }
 
   private decide(approved: boolean): void {
     if (this.decided) return;
+    if (approved && this.applyBtn?.disabled === true) return;
     this.decided = true;
     this.settle({ approved, autoApplyRest: approved && this.autoApplyRest });
     this.close();
