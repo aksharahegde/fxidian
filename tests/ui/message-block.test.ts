@@ -41,9 +41,8 @@ describe('MessageBlock', () => {
     expect(node?.textContent).toBe('x'.repeat(100));
     expect(render).not.toHaveBeenCalled();
     await b.finish('complete');
-    expect(render).toHaveBeenCalledTimes(1);
-    expect(render.mock.calls[0]?.[1]).toBe('x'.repeat(100));
-    expect(render.mock.calls[0]?.[3]).toBe('a/b.md');
+    expect(render).not.toHaveBeenCalled();
+    expect(parent.querySelector('.markdown-rendered p')?.textContent).toBe('x'.repeat(100));
     expect(parent.querySelector('.fxidian-streaming')).toBeNull();
     expect(parent.querySelector('.markdown-rendered')).not.toBeNull();
   });
@@ -115,11 +114,12 @@ describe('MessageBlock', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sanitizes markdown before rendering', async () => {
+  it('renders fences as inert code without calling any Obsidian processor', async () => {
     const b = block();
     b.appendText('```dataviewjs\nx\n```');
     await b.finish('complete');
-    expect(render.mock.calls[0]?.[1]).toBe('```text\nx\n```');
+    expect(render).not.toHaveBeenCalled();
+    expect(parent.querySelector('pre > code.language-dataviewjs')?.textContent).toBe('x');
   });
 
   it('renders loaded messages as markdown immediately, with selection callout', () => {
@@ -130,8 +130,11 @@ describe('MessageBlock', () => {
       parts: [{ kind: 'text', text: 'question' }],
     };
     block(m, false);
-    expect(render.mock.calls[0]?.[1]).toBe('> [!quote] Selection from [[n/Note]]\n> l1\n> l2');
-    expect(render.mock.calls[1]?.[1]).toBe('question');
+    expect(render).not.toHaveBeenCalled();
+    const quote = parent.querySelector('blockquote');
+    expect(quote?.textContent).toContain('Selection from');
+    expect(quote?.querySelector('a.internal-link')?.getAttribute('data-href')).toBe('n/Note');
+    expect(parent.querySelectorAll('.markdown-rendered p').length).toBeGreaterThan(0);
   });
 
   it('opens internal links with the snapshotted path and triggers hover-link', () => {

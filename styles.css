@@ -329,8 +329,14 @@
   }
 }
 
-.fxidian-view .fxidian-blocked-remote {
-  color: var(--link-color);
-  text-decoration: underline;
-  overflow-wrap: anywhere;
+.fxidian-view .fxidian-align-left {
+  text-align: left;
+}
+
+.fxidian-view .fxidian-align-center {
+  text-align: center;
+}
+
+.fxidian-view .fxidian-align-right {
+  text-align: right;
 }

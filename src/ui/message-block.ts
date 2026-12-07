@@ -1,10 +1,10 @@
-import { Component, MarkdownRenderer, Notice, type App, type HoverParent } from 'obsidian';
+import { Component, Notice, type App, type HoverParent } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { ToolPillState, UiMessage } from '../chat/events';
 import { iconButton } from './dom';
 import { labelOf, selectionCallout } from './message-format';
 import { renderEndLine } from './message-end';
-import { neutralizeRemote, sanitizeMarkdown } from './safe-markdown';
+import { renderMarkdown } from './markdown/render';
 import { bindInternalLinks } from './message-links';
 import { ThinkingBlock } from './thinking-block';
 import { renderPill, updatePill } from './tool-pills';
@@ -86,18 +86,19 @@ export class MessageBlock extends Component {
     this.current = null;
   }
 
-  async finish(outcome: 'complete' | 'stopped' | 'error', error?: string): Promise<void> {
-    if (this.finished) return;
+  finish(outcome: 'complete' | 'stopped' | 'error', error?: string): Promise<void> {
+    if (this.finished) return Promise.resolve();
     this.finished = true;
     this.thinking?.collapse();
     this.current = null;
-    await Promise.all(this.segments.map((s) => this.finishSegment(s)));
+    for (const s of this.segments) this.finishSegment(s);
     renderEndLine(this.body, this.port, this.isLast(), outcome, error);
+    return Promise.resolve();
   }
 
   private populate(m: UiMessage, streaming: boolean): void {
     if (m.reasoning) this.appendReasoning(m.reasoning);
-    if (m.selection) void this.markdown(this.body, selectionCallout(m.selection.notePath, m.selection.text));
+    if (m.selection) this.markdown(this.body, selectionCallout(m.selection.notePath, m.selection.text));
     for (const part of m.parts) {
       if (part.kind === 'tool') this.upsertTool(part.tool);
       else if (streaming) this.appendText(part.text);
@@ -109,32 +110,25 @@ export class MessageBlock extends Component {
     }
   }
 
-  private finishSegment(seg: Segment): Promise<void> {
-    if (seg.raw !== '') return this.renderSegment(seg);
-    seg.holder.remove();
-    return Promise.resolve();
+  private finishSegment(seg: Segment): void {
+    if (seg.raw !== '') this.renderSegment(seg);
+    else seg.holder.remove();
   }
 
   private addRendered(text: string): void {
     const seg: Segment = { holder: this.body.createDiv(), node: null, raw: text };
     this.segments.push(seg);
-    void this.renderSegment(seg);
+    this.renderSegment(seg);
   }
 
-  private renderSegment(seg: Segment): Promise<void> {
+  private renderSegment(seg: Segment): void {
     seg.holder.className = 'fxidian-md';
-    return this.markdown(seg.holder, seg.raw);
+    this.markdown(seg.holder, seg.raw);
   }
 
-  private async markdown(into: HTMLElement, md: string): Promise<void> {
+  private markdown(into: HTMLElement, md: string): void {
     into.empty();
-    try {
-      await MarkdownRenderer.render(this.app, sanitizeMarkdown(md), into, this.sourcePath, this);
-      neutralizeRemote(into);
-    } catch (err) {
-      console.error('fxidian: markdown render failed', err);
-      into.setText(md);
-    }
+    renderMarkdown(md, into);
   }
 
   private async copy(): Promise<void> {

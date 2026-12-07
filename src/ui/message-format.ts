@@ -10,5 +10,5 @@ export function labelOf(m: UiMessage): string {
 
 export function selectionCallout(notePath: string, text: string): string {
   const quoted = text.split('\n').map((l) => `> ${l}`);
-  return [`> [!quote] Selection from [[${notePath.replace(/\.md$/, '')}]]`, ...quoted].join('\n');
+  return [`> Selection from [[${notePath.replace(/\.md$/, '')}]]`, ...quoted].join('\n');
 }

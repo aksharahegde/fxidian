@@ -19,7 +19,7 @@ beforeEach(() => {
 const list = (path = 'p.md'): MessageList => new MessageList(parent, fakeApp(), port, () => path, { hoverPopover: null });
 
 describe('MessageList', () => {
-  it('streams an added assistant message and renders markdown on turn-ended with the send-time path', async () => {
+  it('streams an added assistant message and renders markdown on turn-ended with the send-time path', () => {
     let path = 'send.md';
     const l = new MessageList(parent, fakeApp(), port, () => path, { hoverPopover: null });
     port.events.emit({ type: 'message-added', message: assistant('m1') });
@@ -27,8 +27,9 @@ describe('MessageList', () => {
     for (let i = 0; i < 100; i++) port.events.emit({ type: 'text-delta', messageId: 'm1', delta: 'a' });
     expect(render).not.toHaveBeenCalled();
     port.events.emit({ type: 'turn-ended', messageId: 'm1', outcome: 'complete' });
-    await vi.waitFor(() => { expect(render).toHaveBeenCalledTimes(1); });
-    expect(render.mock.calls[0]?.[3]).toBe('send.md');
+    expect(render).not.toHaveBeenCalled();
+    expect(parent.querySelector('.markdown-rendered p')?.textContent).toBe('a'.repeat(100));
+    expect(parent.querySelector('.fxidian-streaming')).toBeNull();
     l.dispose();
   });
 
@@ -45,7 +46,8 @@ describe('MessageList', () => {
     list();
     port.events.emit({ type: 'chat-loaded', messages: [textMessage('x', 'user', 'hi'), textMessage('y', 'assistant', 'yo')] });
     expect(parent.querySelectorAll('.fxidian-message-block').length).toBe(2);
-    expect(render).toHaveBeenCalledTimes(2);
+    expect(render).not.toHaveBeenCalled();
+    expect(parent.querySelectorAll('.markdown-rendered').length).toBe(2);
     port.events.emit({ type: 'chat-loaded', messages: [] });
     expect(parent.querySelectorAll('.fxidian-message-block').length).toBe(0);
   });
