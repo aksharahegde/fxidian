@@ -25,32 +25,37 @@ function renderMessage(message: StoredMessage): string {
   return lines.join('\n');
 }
 
-function assemble(blocks: string[], dropped: boolean): string {
-  const head = dropped ? [HEADER, OMITTED] : [HEADER];
-  return [head.join('\n'), ...blocks].join('\n\n');
-}
+const SEPARATOR = '\n\n';
+const CONTEXT_SHARE = 0.4;
 
-function fits(text: string, limits: SeedLimits): boolean {
-  return (
-    encoder.encode(text).length <= limits.maxBytes &&
-    Math.ceil(text.length / 4) <= limits.maxTokens
-  );
-}
+const headFor = (dropped: boolean): string => (dropped ? [HEADER, OMITTED].join('\n') : HEADER);
+const bytesOf = (text: string): number => encoder.encode(text).length;
 
 export function renderTranscript(messages: StoredMessage[], limits: SeedLimits): string {
   const blocks = messages.map(renderMessage);
-  let start = 0;
-  let text = assemble(blocks, false);
-  while (start < blocks.length && !fits(text, limits)) {
-    start += 1;
-    text = assemble(blocks.slice(start), true);
+  const sizes = blocks.map((b) => ({ bytes: bytesOf(b) + SEPARATOR.length, chars: b.length + SEPARATOR.length }));
+  let bytes = 0;
+  let chars = 0;
+  let start = blocks.length;
+  for (let i = blocks.length - 1; i >= 0; i--) {
+    const size = sizes[i];
+    if (!size) break;
+    const head = headFor(i > 0);
+    const nextBytes = bytes + size.bytes;
+    const nextChars = chars + size.chars;
+    if (bytesOf(head) + nextBytes > limits.maxBytes) break;
+    if (Math.ceil((head.length + nextChars) / 4) > limits.maxTokens) break;
+    bytes = nextBytes;
+    chars = nextChars;
+    start = i;
   }
-  return text;
+  if (start === blocks.length) return '';
+  return [headFor(start > 0), ...blocks.slice(start)].join(SEPARATOR);
 }
 
 export function seedLimits(contextTokens: number | null, otherInstructionsBytes: number): SeedLimits {
   return {
-    maxBytes: INSTRUCTIONS_BUDGET - otherInstructionsBytes - SAFETY_MARGIN,
-    maxTokens: Math.floor((contextTokens ?? DEFAULT_CONTEXT_TOKENS) * 0.5),
+    maxBytes: Math.max(0, INSTRUCTIONS_BUDGET - otherInstructionsBytes - SAFETY_MARGIN),
+    maxTokens: Math.floor((contextTokens ?? DEFAULT_CONTEXT_TOKENS) * CONTEXT_SHARE),
   };
 }
