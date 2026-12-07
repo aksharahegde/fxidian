@@ -180,7 +180,7 @@ Rewrote the intro to two sentences...
 
 ## 8. Resolved
 
-- Engine: libfx 0.0.18 (pinned).
+- Engine: libfx 0.0.18 (pinned). Phase 0 spike passed in Obsidian 1.15.1: `docs/spikes/2026-12-07-phase0.md`.
 - History: Markdown files in `fxidian-chats/`, tool calls kept as collapsed callouts.
 - Platform: desktop only.
 - UI: `docs/superpowers/specs/2026-12-07-ui-design.md` (plain DOM, theme variables only, flat message blocks, resume last chat on startup).
