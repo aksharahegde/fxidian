@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeApp, TFile } from '../mocks/obsidian';
 import { parseSettings } from '../../src/settings';
 import { TurnRef } from '../../src/tools/turn';
+import { ApprovalChannel } from '../../src/approval/channel';
 import { readTools } from '../../src/tools/read-tools';
 
 function setup(files: Record<string, string>) {
@@ -12,6 +13,7 @@ function setup(files: Record<string, string>) {
     approver: { confirm: () => Promise.resolve({ approved: true, autoApplyRest: false }) },
     settings: () => parseSettings({}),
     turn,
+    reporter: new ApprovalChannel(),
   });
   const run = (name: string, input: unknown): Promise<unknown> => {
     const tool = tools.find((t) => t.name === name);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createFakeApp } from '../mocks/obsidian';
+import { SessionApprover } from '../../src/approval/approver';
 import type { Approver, ApprovalRequest } from '../../src/approval/approver';
+import type { ToolOutcomeEvent, ToolOutcomeReporter } from '../../src/approval/channel';
 import { parseSettings } from '../../src/settings';
 import { TurnRef } from '../../src/tools/turn';
 import { writeTools } from '../../src/tools/write-tools';
@@ -15,14 +17,16 @@ function setup(files: Record<string, string>, confirm?: (req: ApprovalRequest) =
       return { approved: confirm ? await confirm(req) : true, autoApplyRest: false };
     },
   };
-  const tools = writeTools({ app, approver, settings: () => parseSettings({}), turn });
+  const events: ToolOutcomeEvent[] = [];
+  const reporter: ToolOutcomeReporter = { report: (e) => events.push(e) };
+  const tools = writeTools({ app, approver, settings: () => parseSettings({}), turn, reporter });
   const run = (name: string, input: unknown): Promise<unknown> => {
     const tool = tools.find((t) => t.name === name);
     if (!tool) throw new Error('missing tool');
     return tool.execute(input, { signal: new AbortController().signal, executionId: 'call-1' });
   };
   const read = (path: string): Promise<string> => app.vault.adapter.read(path);
-  return { app, turn, run, seen, read };
+  return { app, turn, run, seen, read, events };
 }
 
 const edit = { edits: [{ find: 'old', replace: 'new' }] };
@@ -33,6 +37,45 @@ describe('edit_note', () => {
     expect(await run('edit_note', { path: 'A.md', ...edit })).toEqual({ rejected: true });
     expect(await read('A.md')).toBe('old');
     expect(seen[0]?.callId).toBe('call-1');
+  });
+
+  it('reports rejected with the call id', async () => {
+    const { run, events } = setup({ 'A.md': 'old' }, () => Promise.resolve(false));
+    await run('edit_note', { path: 'A.md', ...edit });
+    expect(events).toEqual([{ callId: 'call-1', name: 'edit_note', outcome: 'rejected' }]);
+  });
+
+  it('reports awaiting-approval then applied via SessionApprover', async () => {
+    const app = createFakeApp({ 'A.md': 'old' });
+    const events: ToolOutcomeEvent[] = [];
+    const reporter: ToolOutcomeReporter = { report: (e) => events.push(e) };
+    const approver = new SessionApprover(
+      () => Promise.resolve({ approved: true, autoApplyRest: false }),
+      () => false,
+      (req) => {
+        reporter.report({ callId: req.callId, name: req.tool, outcome: 'awaiting-approval' });
+      },
+    );
+    const tools = writeTools({ app, approver, settings: () => parseSettings({}), turn: new TurnRef(), reporter });
+    await tools[0]?.execute({ path: 'A.md', ...edit }, { signal: new AbortController().signal, executionId: 'call-9' });
+    expect(events.map((e) => e.outcome)).toEqual(['awaiting-approval', 'applied']);
+    expect(events.every((e) => e.callId === 'call-9')).toBe(true);
+  });
+
+  it('reports only applied when auto-apply skips the modal', async () => {
+    const app = createFakeApp({ 'A.md': 'old' });
+    const events: ToolOutcomeEvent[] = [];
+    const reporter: ToolOutcomeReporter = { report: (e) => events.push(e) };
+    const approver = new SessionApprover(
+      () => Promise.resolve({ approved: false, autoApplyRest: false }),
+      () => true,
+      (req) => {
+        reporter.report({ callId: req.callId, name: req.tool, outcome: 'awaiting-approval' });
+      },
+    );
+    const tools = writeTools({ app, approver, settings: () => parseSettings({}), turn: new TurnRef(), reporter });
+    await tools[0]?.execute({ path: 'A.md', ...edit }, { signal: new AbortController().signal, executionId: 'call-9' });
+    expect(events.map((e) => e.outcome)).toEqual(['applied']);
   });
 
   it('applies approved edits', async () => {
@@ -80,8 +123,9 @@ describe('edit_note', () => {
 
 describe('create_note', () => {
   it('places bare names in the brainstorm folder and refuses duplicates', async () => {
-    const { app, run, read } = setup({});
+    const { app, run, read, events } = setup({});
     expect(await run('create_note', { path: 'Idea.md', content: 'hi' })).toEqual({ ok: true, path: 'Brainstorm/Idea.md' });
+    expect(events).toEqual([{ callId: 'call-1', name: 'create_note', outcome: 'applied' }]);
     expect(await read('Brainstorm/Idea.md')).toBe('hi');
     const ws = app.workspace as unknown as { activeFile: unknown; openCalls: { path: string; state: unknown }[] };
     expect(ws.openCalls).toEqual([{ path: 'Brainstorm/Idea.md', state: { active: false } }]);
@@ -93,10 +137,11 @@ describe('create_note', () => {
   });
 
   it('applies the path guard and honors rejection', async () => {
-    const { run, seen } = setup({}, () => Promise.resolve(false));
+    const { run, seen, events } = setup({}, () => Promise.resolve(false));
     expect(await run('create_note', { path: 'fxidian-chats/a.md', content: 'x' })).toHaveProperty('error');
     expect(seen).toHaveLength(0);
     expect(await run('create_note', { path: 'N/a.md', content: 'x' })).toEqual({ rejected: true });
+    expect(events).toEqual([{ callId: 'call-1', name: 'create_note', outcome: 'rejected' }]);
     expect(seen[0]).toMatchObject({ tool: 'create_note', before: '', after: 'x', path: 'N/a.md' });
   });
 });

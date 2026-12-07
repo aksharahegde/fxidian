@@ -55,8 +55,12 @@ async function editNote(deps: ToolDeps, input: unknown, executionId: string): Pr
       after: result.after,
       callId: executionId,
     });
-    if (!decision.approved) return { rejected: true };
+    if (!decision.approved) {
+      deps.reporter.report({ callId: executionId, name: 'edit_note', outcome: 'rejected' });
+      return { rejected: true };
+    }
     if (!(await commitEdit(deps, file, before, result.after))) return { error: CONFLICT };
+    deps.reporter.report({ callId: executionId, name: 'edit_note', outcome: 'applied' });
     return { ok: true, path: checked.path };
   } catch (err) {
     return { error: message(err) };
@@ -81,10 +85,14 @@ async function createNote(deps: ToolDeps, input: unknown, executionId: string): 
       after: args.content,
       callId: executionId,
     });
-    if (!decision.approved) return { rejected: true };
+    if (!decision.approved) {
+      deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'rejected' });
+      return { rejected: true };
+    }
     await ensureFolders(deps, checked.path);
     const file = await app.vault.create(checked.path, args.content);
     await app.workspace.getLeaf('tab').openFile(file, { active: false });
+    deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'applied' });
     return { ok: true, path: checked.path };
   } catch (err) {
     return { error: message(err) };

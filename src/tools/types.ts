@@ -1,5 +1,6 @@
 import type { App } from 'obsidian';
 import type { Approver } from '../approval/approver';
+import type { ToolOutcomeReporter } from '../approval/channel';
 import type { FxidianSettings } from '../settings';
 import type { ToolName } from './names';
 import type { TurnRef } from './turn';
@@ -18,4 +19,5 @@ export interface ToolDeps {
   approver: Approver;
   settings: () => FxidianSettings;
   turn: TurnRef;
+  reporter: ToolOutcomeReporter;
 }
