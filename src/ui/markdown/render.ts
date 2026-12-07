@@ -1,12 +1,11 @@
 import { marked, type Token, type Tokens } from 'marked';
-import { renderInline } from './inline';
-import { unescapeHtml } from './links';
+import { appendCheckbox, renderInline } from './inline';
 
 const LANG = /^[a-z0-9+#-]{1,20}$/i;
 
 function renderCode(parent: HTMLElement, t: Tokens.Code): void {
   const lang = (t.lang ?? '').trim().split(/\s+/)[0] ?? '';
-  const code = parent.createEl('pre').createEl('code', { text: unescapeHtml(t.text) });
+  const code = parent.createEl('pre').createEl('code', { text: t.text });
   if (LANG.test(lang)) code.addClass(`language-${lang.toLowerCase()}`);
 }
 
@@ -61,11 +60,9 @@ function renderBlock(t: Token, parent: HTMLElement): void {
     case 'hr':
       parent.createEl('hr');
       break;
-    case 'checkbox': {
-      const box = parent.createEl('input', { attr: { type: 'checkbox', disabled: '' } });
-      box.checked = (t as Tokens.Checkbox).checked;
+    case 'checkbox':
+      appendCheckbox(parent, (t as Tokens.Checkbox).checked);
       break;
-    }
     case 'space':
     case 'def':
       break;

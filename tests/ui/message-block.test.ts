@@ -139,8 +139,13 @@ describe('MessageBlock', () => {
 
   it('opens internal links with the snapshotted path and triggers hover-link', () => {
     const b = block(assistant(), false, 'snap/path.md');
-    const a = b.el.createEl('a', { cls: 'internal-link', attr: { href: 'Target' } });
+    const a = b.el.createEl('a', { cls: 'internal-link', attr: { 'data-href': 'Target' } });
     a.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(openLinkText).toHaveBeenCalledWith('Target', 'snap/path.md', false);
+    openLinkText.mockClear();
+    const aux = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 });
+    a.dispatchEvent(aux);
+    expect(aux.defaultPrevented).toBe(true);
     expect(openLinkText).toHaveBeenCalledWith('Target', 'snap/path.md', false);
     a.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     expect(trigger).toHaveBeenCalledWith('hover-link', expect.objectContaining({ source: 'fxidian', linktext: 'Target', sourcePath: 'snap/path.md' }));

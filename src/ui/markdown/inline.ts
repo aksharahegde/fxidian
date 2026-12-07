@@ -1,5 +1,5 @@
 import type { Token, Tokens } from 'marked';
-import { appendExternalLink, appendTextWithWikilinks, unescapeHtml } from './links';
+import { appendExternalLink, appendTextWithWikilinks } from './links';
 
 const text = (parent: HTMLElement, s: string): void => {
   parent.appendChild(document.createTextNode(s));
@@ -14,9 +14,14 @@ function link(parent: HTMLElement, t: Tokens.Link): void {
 }
 
 function image(parent: HTMLElement, t: Tokens.Image): void {
-  const alt = unescapeHtml(t.text);
-  const label = alt === '' ? unescapeHtml(t.href) : alt;
+  const alt = t.text;
+  const label = alt === '' ? t.href : alt;
   if (!appendExternalLink(parent, t.href, (a) => { text(a, label); })) text(parent, alt);
+}
+
+export function appendCheckbox(parent: HTMLElement, checked: boolean): void {
+  const box = parent.createEl('input', { attr: { type: 'checkbox', disabled: '' } });
+  box.checked = checked;
 }
 
 export function renderInline(tokens: readonly Token[], parent: HTMLElement): void {
@@ -26,16 +31,19 @@ export function renderInline(tokens: readonly Token[], parent: HTMLElement): voi
       case 'escape': {
         const inner = (t as Tokens.Text).tokens;
         if (inner && inner.length > 0) renderInline(inner, parent);
-        else appendTextWithWikilinks(parent, unescapeHtml((t as Tokens.Text).text));
+        else appendTextWithWikilinks(parent, (t as Tokens.Text).text);
         break;
       }
       case 'codespan':
-        parent.createEl('code', { text: unescapeHtml((t as Tokens.Codespan).text) });
+        parent.createEl('code', { text: (t as Tokens.Codespan).text });
         break;
       case 'strong':
       case 'em':
       case 'del':
         wrap(parent, t.type, (t as Tokens.Strong).tokens);
+        break;
+      case 'checkbox':
+        appendCheckbox(parent, (t as Tokens.Checkbox).checked);
         break;
       case 'br':
         parent.createEl('br');

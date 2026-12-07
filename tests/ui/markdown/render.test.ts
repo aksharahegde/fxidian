@@ -102,6 +102,19 @@ describe('renderMarkdown structure', () => {
     expect(boxes.length).toBe(2);
     expect([...boxes].map((b) => [b.type, b.disabled, b.checked])).toEqual([['checkbox', true, true], ['checkbox', true, false]]);
   });
+  it('renders loose task lists with disabled checkboxes', () => {
+    const boxes = out('- [x] a\n\n- [ ] b').querySelectorAll<HTMLInputElement>('li input');
+    expect([...boxes].map((b) => [b.type, b.disabled, b.checked])).toEqual([['checkbox', true, true], ['checkbox', true, false]]);
+  });
+  it('shows html entity text literally in code and text', () => {
+    expect(out('`&lt;`').querySelector('code')?.textContent).toBe('&lt;');
+    expect(out('x &amp; y').textContent).toContain('x &amp; y');
+  });
+  it('does not put the wikilink target in href', () => {
+    const a = out('[[javascript:x]]').querySelector('a.internal-link');
+    expect(a?.getAttribute('href')).toBe('#');
+    expect(a?.getAttribute('data-href')).toBe('javascript:x');
+  });
   it('renders tables with alignment classes and no style attributes', () => {
     const el = out('|a|b|c|\n|:-|:-:|-:|\n|1|2|3|');
     expect(el.querySelectorAll('thead th').length).toBe(3);

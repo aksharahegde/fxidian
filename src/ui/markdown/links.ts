@@ -1,18 +1,9 @@
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const WIKILINK = /!?\[\[([^\]|#^\n]+)(?:[#^][^\]|\n]*)?(?:\|([^\]\n]+))?\]\]/g;
 
-export function unescapeHtml(s: string): string {
-  return s
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'")
-    .replaceAll('&amp;', '&');
-}
-
 export function safeHref(href: string): string | null {
   try {
-    const url = new URL(unescapeHtml(href).trim());
+    const url = new URL(href.trim());
     return SAFE_PROTOCOLS.has(url.protocol) ? url.href : null;
   } catch {
     return null;
@@ -39,7 +30,7 @@ export function appendTextWithWikilinks(parent: HTMLElement, text: string): void
     parent.createEl('a', {
       cls: 'internal-link',
       text: (m[2] ?? target).trim(),
-      attr: { 'data-href': target, href: target },
+      attr: { 'data-href': target, href: '#' },
     });
     last = m.index + m[0].length;
   }

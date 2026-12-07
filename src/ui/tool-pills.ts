@@ -58,7 +58,7 @@ function renderTarget(el: HTMLElement, t: ToolPillState): void {
     cls: 'internal-link',
     text: basename(t.target),
     title: t.target,
-    attr: { 'data-href': t.target, href: t.target },
+    attr: { 'data-href': t.target, href: '#' },
   });
 }
 
