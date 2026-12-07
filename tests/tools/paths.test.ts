@@ -16,6 +16,12 @@ describe('checkNotePath', () => {
     ['././.obsidian/x.md', 'The .obsidian folder is off limits.'],
     ['././fxidian-chats/c.md', 'Chat history files are off limits.'],
     ['.OBSIDIAN/x.md', 'The .obsidian folder is off limits.'],
+    ['fxidian-chats./c.md', 'Path segments must not end with a dot or space.'],
+    ['fxidian-chats /c.md', 'Path segments must not end with a dot or space.'],
+    ['./C:/x.md', 'Use a vault-relative path.'],
+    ['a/b:c.md', 'Use a vault-relative path.'],
+    ['.hidden/a.md', 'Hidden files and folders are off limits.'],
+    ['a/.b.md', 'Hidden files and folders are off limits.'],
   ];
 
   it.each(rejected)('rejects %j', (raw, error) => {
@@ -24,6 +30,20 @@ describe('checkNotePath', () => {
 
   it('normalizes separators and leading ./', () => {
     expect(checkNotePath('./Projects\\a.md', CHAT)).toEqual({ ok: true, path: 'Projects/a.md' });
+  });
+
+  it('rejects a custom config dir', () => {
+    expect(checkNotePath('.config-alt/x.md', CHAT, '.config-alt')).toEqual({
+      ok: false,
+      error: 'The .obsidian folder is off limits.',
+    });
+  });
+
+  it('returns the NFC canonical path', () => {
+    const nfd = 'cafe' + String.fromCharCode(0x301) + '.md';
+    const result = checkNotePath(nfd, CHAT);
+    expect(result).toEqual({ ok: true, path: nfd.normalize('NFC') });
+    expect(result.ok && result.path.length).toBe(7);
   });
 
   it('collapses dot and empty segments', () => {
