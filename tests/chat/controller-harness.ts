@@ -23,12 +23,13 @@ export function makeController(script: Step[], over: HarnessOverrides = {}) {
   const notices: string[] = [];
   const lastIds: Array<string | null> = [];
   const store = over.store ?? new FakeStore();
+  const approver = new SessionApprover(() => Promise.resolve({ approved: true, autoApplyRest: false }), () => false, () => undefined);
   const controller = new ChatController({
     backend,
     client: (over.client ?? { listModels: () => Promise.resolve([]) }) as unknown as OllamaClient,
     store,
     channel,
-    approver: new SessionApprover(() => Promise.resolve({ approved: true, autoApplyRest: false }), () => false, () => undefined),
+    approver,
     settings: () => cfg,
     probeStreaming: over.probeStreaming ?? (() => Promise.resolve()),
     lastChatId: { get: () => over.lastChatId ?? null, set: (id) => { lastIds.push(id); return Promise.resolve(); } },
@@ -40,5 +41,5 @@ export function makeController(script: Step[], over: HarnessOverrides = {}) {
   for (const type of ['status', 'message-added', 'text-delta', 'tool', 'turn-ended', 'announce', 'chat-loaded', 'selection', 'models', 'model-hint', 'banner'] as const) {
     controller.events.on(type, (e) => seen.push(e));
   }
-  return { controller, backend, channel, seen, cfg, store, notices, lastIds };
+  return { controller, backend, channel, seen, cfg, store, notices, lastIds, approver };
 }

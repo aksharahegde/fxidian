@@ -6,7 +6,7 @@ import type { ChatSnapshot, ChatViewEvent, SelectionAttachment, UiPart } from '.
 import { MessageState } from './message-state';
 import { ModelCoordinator } from './models';
 import type { ChatControllerPort } from './port';
-import { ChatSessions } from './sessions';
+import { SessionManager } from './session-manager';
 import { initialSnapshot, type SnapshotFields } from './snapshot';
 import { OutcomeRouter } from './outcome-router';
 import { runTurn, type TurnResult } from './turn-runner';
@@ -20,12 +20,12 @@ export class ChatController implements ChatControllerPort {
   private snap: SnapshotFields = initialSnapshot();
   private abort: AbortController | null = null;
   private readonly models: ModelCoordinator;
-  private readonly sessions: ChatSessions;
+  private readonly sessions: SessionManager;
   private readonly offReport: () => void;
 
   constructor(private readonly deps: ControllerDeps) {
     this.models = new ModelCoordinator(deps, this.snap, (e) => { this.emit(e); });
-    this.sessions = new ChatSessions({
+    this.sessions = new SessionManager({
       deps, state: this.state, snap: this.snap, models: this.models,
       emit: (e) => { this.emit(e); },
       reset: () => { deps.approver.resetSession(); this.router.reset(); },
@@ -75,8 +75,7 @@ export class ChatController implements ChatControllerPort {
 
   async newChat(): Promise<void> {
     if (this.abort) return;
-    await this.sessions.fresh();
-    this.setIncludeNote(true);
+    if (await this.sessions.fresh()) this.setIncludeNote(true);
   }
 
   async loadChat(id: string): Promise<void> {

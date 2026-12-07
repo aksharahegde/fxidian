@@ -4,7 +4,7 @@ import type { ControllerDeps } from './controller-deps';
 import type { ChatViewEvent, SelectionAttachment } from './events';
 import type { MessageState } from './message-state';
 import type { ModelCoordinator } from './models';
-import { fromStored, messageText, toStored, toStoredMessages } from './session';
+import { errorReason, fromStored, messageText, retrySeed, toStored, toStoredMessages } from './session';
 import type { SnapshotFields } from './snapshot';
 
 export interface SessionHost {
@@ -16,9 +16,7 @@ export interface SessionHost {
   reset: () => void;
 }
 
-const reason = (err: unknown): string => (err instanceof Error ? err.message : String(err));
-
-export class ChatSessions {
+export class SessionManager {
   id: string;
   private created: Date;
   private title: string | null = null;
@@ -32,18 +30,19 @@ export class ChatSessions {
     this.created = h.deps.now();
   }
 
-  async fresh(): Promise<void> {
+  async fresh(): Promise<boolean> {
     const id = this.h.deps.newId();
     try {
       await this.h.deps.backend.reset(undefined, id);
     } catch (err) {
-      this.h.deps.notify(`Couldn't start new chat: ${reason(err)}`);
-      return;
+      this.h.deps.notify(`Couldn't start new chat: ${errorReason(err)}`);
+      return false;
     }
     this.adopt(id, this.h.deps.now(), null, undefined);
     this.registered = this.needsSeed = false;
     this.h.reset();
     this.h.emit({ type: 'chat-loaded', messages: [] });
+    return true;
   }
 
   async resume(): Promise<void> {
@@ -62,7 +61,7 @@ export class ChatSessions {
     try {
       chat = await this.h.deps.store.load(id);
     } catch (err) {
-      this.h.deps.notify(`Couldn't open chat: ${reason(err)}`);
+      this.h.deps.notify(`Couldn't open chat: ${errorReason(err)}`);
       return;
     }
     this.open(chat);
@@ -93,37 +92,36 @@ export class ChatSessions {
       this.needsSeed = false;
       return true;
     } catch (err) {
-      this.h.deps.notify(`Couldn't restore chat: ${reason(err)}`);
+      this.h.deps.notify(`Couldn't restore chat: ${errorReason(err)}`);
       return false;
     }
   }
 
   async persist(): Promise<void> {
     const { deps, state, snap } = this.h;
-    if (!deps.settings().autosave) return;
     const first = state.messages.find((m) => m.role === 'user');
-    if (first === undefined) return;
+    this.lastGood = null;
+    if (!deps.settings().autosave || first === undefined) return;
     this.title ??= chatTitle(messageText(first));
+    const { id } = this;
     const chat = toStored(state.messages, {
-      id: this.id,
-      title: this.title,
-      model: snap.selected ?? deps.settings().defaultModel,
-      created: this.created,
-      updated: deps.now(),
-      context: snap.context.path,
-      extra: this.extra,
+      id, title: this.title, model: snap.selected ?? deps.settings().defaultModel, created: this.created,
+      updated: deps.now(), context: snap.context.path, extra: this.extra,
     });
     try {
       await deps.store.save(chat);
-      if (!this.registered) {
-        await deps.lastChatId.set(this.id);
-        this.registered = true;
-      }
+      if (!this.registered) await deps.lastChatId.set(id);
+      this.registered = true;
+    } catch (err) {
+      deps.notify(`Couldn't save chat: ${errorReason(err)}`);
+      return;
+    }
+    try {
       const bytes = await deps.backend.checkpoint();
-      await deps.store.writeCheckpoint(this.id, bytes);
+      await deps.store.writeCheckpoint(id, bytes);
       this.lastGood = bytes;
     } catch (err) {
-      deps.notify(`Couldn't save chat: ${reason(err)}`);
+      console.warn('fxidian: checkpoint failed', err);
     }
   }
 
@@ -134,13 +132,11 @@ export class ChatSessions {
     if (reply?.role !== 'assistant' || reply.outcome !== 'error' || prompt?.role !== 'user') return null;
     const kept = messages.slice(0, -2);
     const transcript = toStoredMessages(kept);
-    const seed = this.lastGood
-      ? { kind: 'checkpoint' as const, bytes: this.lastGood, fallback: transcript }
-      : { kind: 'transcript' as const, messages: transcript };
+    const seed = retrySeed(this.lastGood, transcript);
     try {
       await this.h.deps.backend.reset(seed, this.id);
     } catch (err) {
-      this.h.deps.notify(`Couldn't retry: ${reason(err)}`);
+      this.h.deps.notify(`Couldn't retry: ${errorReason(err)}`);
       return null;
     }
     this.needsSeed = false;

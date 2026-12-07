@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ToolCallTracker } from '../../src/chat/tool-tracker';
 import type { StoredChat } from '../../src/history/types';
 import type { ModelInfo } from '../../src/ollama/models';
 import { makeController } from './controller-harness';
@@ -125,15 +126,106 @@ describe('ChatController sessions', () => {
   });
 
   it('ignores newChat, loadChat, and retry while generating', async () => {
-    const { controller, backend, store } = makeController(['hold']);
+    const { controller, backend, store, seen, lastIds } = makeController([{ throws: new Error('boom') }]);
     store.chats.set('old', stored());
-    const sending = controller.send('hi');
+    await controller.send('bad');
+    backend.script = ['hold'];
+    const sending = controller.send('again');
     await Promise.resolve();
+    const loadedBefore = seen.filter((e) => e.type === 'chat-loaded').length;
     await controller.newChat();
     await controller.loadChat('old');
     await controller.retry();
     expect(backend.resets).toEqual([]);
+    expect(backend.sends.map((x) => x.text)).toEqual(['bad', 'again']);
+    expect(store.loads).toEqual([]);
+    expect(lastIds).toEqual([]);
+    expect(seen.filter((e) => e.type === 'chat-loaded')).toHaveLength(loadedBefore);
     controller.stop();
     await sending;
+  });
+
+  it('retry falls back to the transcript seed when autosave is off after a good turn', async () => {
+    const { controller, backend, cfg } = makeController([text, done]);
+    await controller.send('good');
+    cfg.autosave = false;
+    await controller.send('unsaved');
+    backend.script = [{ throws: new Error('boom') }];
+    await controller.send('bad');
+    await controller.retry();
+    expect(backend.resets.at(-1)?.seed).toMatchObject({ kind: 'transcript' });
+  });
+
+  it('retry without any good checkpoint uses a transcript seed', async () => {
+    const { controller, backend } = makeController([{ throws: new Error('boom') }]);
+    await controller.send('bad');
+    await controller.retry();
+    expect(backend.resets.at(-1)).toMatchObject({ sessionId: 'id1', seed: { kind: 'transcript', messages: [] } });
+  });
+
+  it('retry checkpoint seed carries the transcript fallback', async () => {
+    const { controller, backend } = makeController([text, done]);
+    await controller.send('good');
+    backend.script = [{ throws: new Error('boom') }];
+    await controller.send('bad');
+    await controller.retry();
+    const seed = backend.resets.at(-1)?.seed;
+    expect(seed?.kind).toBe('checkpoint');
+    if (seed?.kind === 'checkpoint') expect(seed.fallback.map((m) => m.text)).toEqual(['good', 'hello']);
+  });
+
+  it('a checkpoint failure after a good save is not reported as a save failure and clears lastGood', async () => {
+    const { controller, backend, store, notices } = makeController([text, done]);
+    await controller.send('good');
+    backend.checkpointError = new Error('wasm');
+    await controller.send('second');
+    expect(store.saves).toHaveLength(2);
+    expect(notices).toEqual([]);
+    backend.script = [{ throws: new Error('boom') }];
+    await controller.send('bad');
+    await controller.retry();
+    expect(backend.resets.at(-1)?.seed).toMatchObject({ kind: 'transcript' });
+  });
+
+  it('a failed seed restore notifies, aborts the send, and allows a later send', async () => {
+    const { controller, backend, store, notices } = makeController([text, done], { lastChatId: 'old' });
+    store.chats.set('old', stored());
+    store.seedError = new Error('bad sidecar');
+    await controller.resumeLast();
+    await controller.send('hi');
+    expect(notices).toEqual(["Couldn't restore chat: bad sidecar"]);
+    expect(backend.sends).toEqual([]);
+    store.seedError = null;
+    await controller.send('hi again');
+    expect(backend.sends.map((x) => x.text)).toEqual(['hi again']);
+  });
+
+  it('newChat clears messages and resets approver session and tool tracker', async () => {
+    const resetTracker = vi.spyOn(ToolCallTracker.prototype, 'reset');
+    const { controller, approver } = makeController([text, done]);
+    const resetApprover = vi.spyOn(approver, 'resetSession');
+    await controller.send('hi');
+    resetTracker.mockClear();
+    await controller.newChat();
+    expect(controller.snapshot().messages).toEqual([]);
+    expect(resetApprover).toHaveBeenCalledTimes(1);
+    expect(resetTracker).toHaveBeenCalledTimes(1);
+    resetTracker.mockRestore();
+  });
+
+  it('newChat does not touch the include-note flag when the reset fails', async () => {
+    const { controller, backend, notices } = makeController([]);
+    controller.setIncludeNote(false);
+    backend.resetError = new Error('nope');
+    await controller.newChat();
+    expect(controller.snapshot().context.include).toBe(false);
+    expect(notices).toEqual(["Couldn't start new chat: nope"]);
+  });
+
+  it('loadChat does not show a missing-model hint when no models are known', async () => {
+    const { controller, store, seen } = makeController([]);
+    store.chats.set('old', stored());
+    await controller.loadChat('old');
+    expect(seen.filter((e) => e.type === 'model-hint')).toEqual([]);
   });
 });

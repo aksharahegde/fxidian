@@ -1,3 +1,4 @@
+import type { SessionSeed } from '../backend/types';
 import type { StoredChat, StoredMessage, StoredTool } from '../history/types';
 import type { ToolPillState, UiMessage, UiPart } from './events';
 
@@ -67,4 +68,10 @@ export function fromStored(chat: StoredChat): UiMessage[] {
       ...(m.role === 'assistant' ? { outcome: 'complete' as const } : {}),
     };
   });
+}
+
+export const errorReason = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+
+export function retrySeed(lastGood: Uint8Array | null, transcript: StoredMessage[]): SessionSeed {
+  return lastGood ? { kind: 'checkpoint', bytes: lastGood, fallback: transcript } : { kind: 'transcript', messages: transcript };
 }

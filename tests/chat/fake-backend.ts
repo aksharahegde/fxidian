@@ -8,6 +8,9 @@ export class FakeBackend implements ChatBackend {
 
   setModels: string[] = [];
   setModelError: Error | null = null;
+  checkpointError: Error | null = null;
+  checkpointBytes = new Uint8Array([1]);
+  resetError: Error | null = null;
 
   constructor(public script: Step[] = []) {}
 
@@ -35,12 +38,14 @@ export class FakeBackend implements ChatBackend {
   }
 
   reset(seed: SessionSeed | undefined, sessionId: string): Promise<void> {
+    if (this.resetError) return Promise.reject(this.resetError);
     this.resets.push({ seed, sessionId });
     return Promise.resolve();
   }
 
   checkpoint(): Promise<Uint8Array> {
-    return Promise.resolve(new Uint8Array());
+    if (this.checkpointError) return Promise.reject(this.checkpointError);
+    return Promise.resolve(this.checkpointBytes);
   }
 
   close(): Promise<void> {

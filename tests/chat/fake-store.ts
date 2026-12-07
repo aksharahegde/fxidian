@@ -6,6 +6,8 @@ export class FakeStore implements ChatStore {
   saves: StoredChat[] = [];
   checkpoints: Array<{ id: string; bytes: Uint8Array }> = [];
   seeds: string[] = [];
+  loads: string[] = [];
+  seedError: Error | null = null;
   saveError: Error | null = null;
   seed: SessionSeed = { kind: 'transcript', messages: [] };
 
@@ -14,6 +16,7 @@ export class FakeStore implements ChatStore {
   }
 
   load(id: string): Promise<StoredChat> {
+    this.loads.push(id);
     const chat = this.chats.get(id);
     return chat ? Promise.resolve(chat) : Promise.reject(new Error(`Chat not found: ${id}`));
   }
@@ -31,6 +34,7 @@ export class FakeStore implements ChatStore {
 
   seedFor(id: string): Promise<SessionSeed> {
     this.seeds.push(id);
+    if (this.seedError) return Promise.reject(this.seedError);
     return Promise.resolve(this.seed);
   }
 

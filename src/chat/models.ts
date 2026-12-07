@@ -36,12 +36,13 @@ export class ModelCoordinator {
   }
 
   async restore(model: string): Promise<void> {
-    if (model === '') return;
+    const { selected } = this.snap;
+    if (model === '' || this.infos.length === 0) return;
     if (this.info(model)) {
-      await this.select(model);
+      this.fallbackFrom = null;
+      this.publish((await this.syncBackend(model)) ? model : selected);
       return;
     }
-    const { selected } = this.snap;
     if (selected === null || selected === model) return;
     this.snap.modelHint = missingModelHint(model, selected);
     this.emit({ type: 'model-hint', text: this.snap.modelHint });
