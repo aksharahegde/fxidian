@@ -44,4 +44,6 @@ export type { FuzzyMatch } from './obsidian-suggest';
 export { default as moment } from 'moment';
 export { ItemView, WorkspaceLeaf } from './obsidian-view';
 export { ButtonComponent, DropdownComponent, ToggleComponent } from './obsidian-controls';
+export { AbstractInputSuggest, SliderComponent, TextAreaComponent, TextComponent } from './obsidian-inputs';
+export { PluginSettingTab, Setting } from './obsidian-setting';
 

@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+export const INSTRUCTIONS_BYTE_LIMIT = 65536;
+
 const folderSetting = (fallback: string) =>
   z
     .string()

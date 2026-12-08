@@ -470,3 +470,12 @@
 .fxidian-history-modal .fxidian-history-tag {
   color: var(--text-error);
 }
+
+.fxidian-settings .fxidian-counter {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.fxidian-settings .fxidian-setting-error {
+  color: var(--text-error);
+}

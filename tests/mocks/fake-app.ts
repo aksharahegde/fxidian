@@ -40,6 +40,9 @@ class FakeVault {
     f.stat = { ctime: m, mtime: m, size: this.s.text.get(path)?.length ?? 0 };
     return f;
   }
+  getAllLoadedFiles(): (TFile | TFolder)[] {
+    return [...this.s.folders].map((p) => new TFolder(p));
+  }
   getMarkdownFiles(): TFile[] {
     return [...this.s.text.keys()]
       .filter((p) => p.endsWith('.md'))
