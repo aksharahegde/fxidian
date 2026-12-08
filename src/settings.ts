@@ -25,6 +25,7 @@ export const SettingsSchema = z.object({
   ollamaBaseUrl: urlSetting,
   defaultModel: z.string().default(''),
   temperature: z.number().min(0).max(2).default(0.7),
+  thinking: z.enum(['show', 'hide', 'off']).default('show'),
   numCtx: z.number().int().positive().nullable().default(null),
   instructionsOverride: z.string().default(''),
   autoApply: z.boolean().default(false),

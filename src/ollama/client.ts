@@ -31,7 +31,7 @@ export class OllamaClient {
           const show = await this.call('/api/show', 'POST', ShowResponseSchema, { model: entry.name });
           return toModelInfo(entry.name, show.capabilities ?? [], contextFromModelInfo(show.model_info));
         } catch {
-          return { name: entry.name, contextLength: null, supportsTools: false };
+          return { name: entry.name, contextLength: null, supportsTools: false, supportsThinking: false };
         }
       }),
     );

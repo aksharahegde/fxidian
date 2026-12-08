@@ -117,6 +117,16 @@ describe('FxidianSettingTab', () => {
     expect(save).toHaveBeenCalledWith({ temperature: 1.2 });
   });
 
+  it('thinking dropdown offers show, hide, off and saves', () => {
+    const { row, save } = setup();
+    const select = row('Thinking').querySelector('select') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(['show', 'hide', 'off']);
+    expect(select.value).toBe('show');
+    select.value = 'off';
+    select.dispatchEvent(new Event('change'));
+    expect(save).toHaveBeenCalledWith({ thinking: 'off' });
+  });
+
   it('num_ctx rejects abc and -1, blank saves null, number saves', () => {
     const { row, input, type, save } = setup({}, { numCtx: 4096 });
     const field = input('Context length');

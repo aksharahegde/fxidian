@@ -52,7 +52,7 @@ export function buildEngineOptions(
   hooks: OptionsHooks,
   checkpoint?: Uint8Array,
 ): FxBrowserEngineOptions {
-  const { ollamaBaseUrl, temperature } = deps.settings();
+  const { ollamaBaseUrl, temperature, thinking } = deps.settings();
   const info = deps.modelInfo(state.model);
   const tools: FxHostTool<unknown>[] = deps.tools().map((t) => ({
     name: t.name,
@@ -72,7 +72,7 @@ export function buildEngineOptions(
         [state.model]: {
           contextWindow: contextWindow(deps, state.model),
           supportsToolUse: info?.supportsTools ?? true,
-          request: { temperature },
+          request: thinking === 'off' && info?.supportsThinking === true ? { temperature, reasoning_effort: 'none' } : { temperature },
         },
       },
     },

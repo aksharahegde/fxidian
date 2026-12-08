@@ -15,8 +15,13 @@ describe('models helpers', () => {
     expect(contextFromModelInfo(undefined)).toBeNull();
   });
 
+  it('maps capabilities to supportsThinking', () => {
+    expect(toModelInfo('a', ['completion', 'thinking'], 10)?.supportsThinking).toBe(true);
+    expect(toModelInfo('a', ['completion'], 10)?.supportsThinking).toBe(false);
+  });
+
   it('maps capabilities to supportsTools', () => {
-    expect(toModelInfo('a', ['completion'], 10)).toEqual({ name: 'a', contextLength: 10, supportsTools: false });
+    expect(toModelInfo('a', ['completion'], 10)).toEqual({ name: 'a', contextLength: 10, supportsTools: false, supportsThinking: false });
     expect(toModelInfo('a', ['embedding'], 10)).toBeNull();
   });
 });

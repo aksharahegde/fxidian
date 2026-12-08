@@ -13,6 +13,8 @@ export interface GroupContext {
   testConnection: (baseUrl: string) => Promise<string>;
 }
 
+const parseThinking = (v: string): FxidianSettings['thinking'] => (v === 'hide' || v === 'off' ? v : 'show');
+
 const heading = (c: HTMLElement, name: string): void => {
   new Setting(c).setName(name).setHeading();
 };
@@ -65,6 +67,13 @@ export function buildModel(ctx: GroupContext): void {
     .setDesc('Sampling temperature, 0 to 2.')
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- required by the spec; harmless on newer Obsidian
     .addSlider((sl) => sl.setLimits(0, 2, 0.1).setValue(s.temperature).setDynamicTooltip().onChange((v) => { ctx.save({ temperature: v }); }));
+  new Setting(c)
+    .setName('Thinking')
+    .setDesc('Show displays the model reasoning. Hide keeps reasoning but does not display it. Off asks thinking models not to reason (faster, may be less accurate). Off applies to new chats and after switching model.')
+    .addDropdown((d) => {
+      d.addOption('show', 'Show').addOption('hide', 'Hide').addOption('off', 'Off (thinking models)');
+      d.setValue(s.thinking).onChange((v) => { ctx.save({ thinking: parseThinking(v) }); });
+    });
   validatedText(new Setting(c).setName('Context length'), {
     initial: s.numCtx === null ? '' : String(s.numCtx),
     desc: "Whole number of tokens (num_ctx), blank for the model default. Ollama's OpenAI-compatible endpoint ignores num_ctx, so set OLLAMA_CONTEXT_LENGTH on the Ollama side.",

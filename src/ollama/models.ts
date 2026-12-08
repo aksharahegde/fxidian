@@ -4,6 +4,7 @@ export interface ModelInfo {
   name: string;
   contextLength: number | null;
   supportsTools: boolean;
+  supportsThinking: boolean;
 }
 
 export function isChatModel(capabilities: string[]): boolean {
@@ -24,7 +25,12 @@ export function toModelInfo(
   contextLength: number | null,
 ): ModelInfo | null {
   if (!isChatModel(capabilities)) return null;
-  return { name, contextLength, supportsTools: capabilities.includes('tools') };
+  return {
+    name,
+    contextLength,
+    supportsTools: capabilities.includes('tools'),
+    supportsThinking: capabilities.includes('thinking'),
+  };
 }
 
 export function fromTagEntry(entry: TagsResponse['models'][number]): ModelInfo | null {

@@ -12,8 +12,8 @@ describe('OllamaClient.listModels', () => {
   it('parses the real tags payload without calling /api/show', async () => {
     request.mockResolvedValueOnce({ status: 200, json: tags });
     expect(await client.listModels()).toEqual([
-      { name: 'granite4.1:3b', contextLength: 131072, supportsTools: true },
-      { name: 'qwen3:8b', contextLength: 40960, supportsTools: true },
+      { name: 'granite4.1:3b', contextLength: 131072, supportsTools: true, supportsThinking: false },
+      { name: 'qwen3:8b', contextLength: 40960, supportsTools: true, supportsThinking: true },
     ]);
     expect(request).toHaveBeenCalledTimes(1);
   });
@@ -24,7 +24,7 @@ describe('OllamaClient.listModels', () => {
       .mockResolvedValueOnce({
         json: { capabilities: ['completion'], model_info: { 'llama.context_length': 8192 } },
       });
-    expect(await client.listModels()).toEqual([{ name: 'old:1b', contextLength: 8192, supportsTools: false }]);
+    expect(await client.listModels()).toEqual([{ name: 'old:1b', contextLength: 8192, supportsTools: false, supportsThinking: false }]);
     expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[1]?.[0]).toMatchObject({
       url: 'http://127.0.0.1:11434/api/show',
@@ -37,7 +37,7 @@ describe('OllamaClient.listModels', () => {
     request.mockResolvedValueOnce({
       json: { extra: 1, models: [{ name: 'x', capabilities: ['completion'], zzz: true, details: { foo: 1 } }] },
     });
-    expect(await client.listModels()).toEqual([{ name: 'x', contextLength: null, supportsTools: false }]);
+    expect(await client.listModels()).toEqual([{ name: 'x', contextLength: null, supportsTools: false, supportsThinking: false }]);
   });
 
   it('throws OllamaResponseError on invalid shape', async () => {
@@ -59,7 +59,7 @@ describe('OllamaClient.listModels', () => {
     request
       .mockResolvedValueOnce({ status: 200, json: { models: [{ name: 'bad:1b' }] } })
       .mockResolvedValueOnce({ status: 200, json: { capabilities: 'tools' } });
-    expect(await client.listModels()).toEqual([{ name: 'bad:1b', contextLength: null, supportsTools: false }]);
+    expect(await client.listModels()).toEqual([{ name: 'bad:1b', contextLength: null, supportsTools: false, supportsThinking: false }]);
   });
 
   it('isolates a failing /api/show per model', async () => {
@@ -68,8 +68,8 @@ describe('OllamaClient.listModels', () => {
       .mockRejectedValueOnce(new Error('boom'))
       .mockResolvedValueOnce({ status: 200, json: { capabilities: ['completion', 'tools'], model_info: { 'q.context_length': 4096 } } });
     expect(await client.listModels()).toEqual([
-      { name: 'a:1b', contextLength: null, supportsTools: false },
-      { name: 'b:1b', contextLength: 4096, supportsTools: true },
+      { name: 'a:1b', contextLength: null, supportsTools: false, supportsThinking: false },
+      { name: 'b:1b', contextLength: 4096, supportsTools: true, supportsThinking: false },
     ]);
   });
 
@@ -77,7 +77,7 @@ describe('OllamaClient.listModels', () => {
     request
       .mockResolvedValueOnce({ status: 200, json: { models: [{ name: 'a:1b' }] } })
       .mockResolvedValueOnce({ status: 500, json: {} });
-    expect(await client.listModels()).toEqual([{ name: 'a:1b', contextLength: null, supportsTools: false }]);
+    expect(await client.listModels()).toEqual([{ name: 'a:1b', contextLength: null, supportsTools: false, supportsThinking: false }]);
   });
 
   it('throws OllamaResponseError with the status on non-2xx tags', async () => {
