@@ -10,6 +10,7 @@ export class ModelCoordinator {
   private infos: ModelInfo[] = [];
   private fallbackFrom: string | null = null;
   private userPicked = false;
+  private down = false;
   private backendModel: string;
 
   constructor(
@@ -33,6 +34,13 @@ export class ModelCoordinator {
   reportTurnError(err: unknown): void {
     if (err instanceof OllamaCorsError) this.setBanner(corsBanner());
     else if (err instanceof OllamaUnreachableError) this.setBanner(unreachableBanner(this.deps.settings().ollamaBaseUrl));
+    else return;
+    this.down = true;
+  }
+
+  settle(): void {
+    if (this.down) this.apply('disabled', this.snap.banner?.message);
+    else this.apply('idle');
   }
 
   async restore(model: string): Promise<void> {
@@ -75,10 +83,12 @@ export class ModelCoordinator {
     const { ollamaBaseUrl, defaultModel } = this.deps.settings();
     const result = await checkConnection(this.deps.client, this.deps.probeStreaming, ollamaBaseUrl);
     if (!result.ok) {
+      this.down = true;
       this.setBanner(result.banner);
-      this.setStatus('disabled');
+      this.setStatus('disabled', result.banner.message);
       return;
     }
+    this.down = false;
     this.infos = result.models;
     const names = result.models.map((m) => m.name);
     const previous = this.snap.selected;
@@ -111,9 +121,12 @@ export class ModelCoordinator {
     this.emit({ type: 'model-hint', text: hint });
   }
 
-  private setStatus(status: 'idle' | 'disabled'): void {
-    if (this.snap.status === 'generating') return;
+  private setStatus(status: 'idle' | 'disabled', reason?: string): void {
+    if (this.snap.status !== 'generating') this.apply(status, reason);
+  }
+
+  private apply(status: 'idle' | 'disabled', reason?: string): void {
     this.snap.status = status;
-    this.emit({ type: 'status', status });
+    this.emit({ type: 'status', status, reason });
   }
 }

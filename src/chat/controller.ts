@@ -29,6 +29,7 @@ export class ChatController implements ChatControllerPort {
       deps, state: this.state, snap: this.snap, models: this.models,
       emit: (e) => { this.emit(e); },
       reset: () => { deps.approver.resetSession(); this.router.reset(); },
+      turnActive: () => this.abort !== null,
     });
     this.offReport = deps.channel.onReport((e) => { this.router.handle(e.callId, e.name, e.outcome); });
   }
@@ -78,12 +79,12 @@ export class ChatController implements ChatControllerPort {
   modelInfo = (id: string): ModelInfo | undefined => this.models.info(id);
 
   async newChat(): Promise<void> {
-    if (this.abort) return;
+    if (this.abort || this.sessions.loading) return;
     if (await this.sessions.fresh()) this.setIncludeNote(true);
   }
 
   async loadChat(id: string): Promise<void> {
-    if (this.abort) return;
+    if (this.abort || this.sessions.loading) return;
     await this.sessions.load(id);
   }
 
@@ -99,7 +100,7 @@ export class ChatController implements ChatControllerPort {
 
   async send(raw: string): Promise<void> {
     const text = raw.trim();
-    if (text === '' || this.abort) return;
+    if (text === '' || this.abort || this.sessions.loading) return;
     const abort = (this.abort = new AbortController());
     if (!(await this.sessions.beforeSend())) return void (this.abort = null);
     const { path: activePath, include: includeNote } = this.snap.context;
@@ -121,13 +122,10 @@ export class ChatController implements ChatControllerPort {
     } finally {
       if (result !== 'error') await this.sessions.persist();
       this.abort = null;
-      this.setStatus('idle');
+      this.models.settle();
     }
-    if (result === 'complete') {
-      this.models.setBanner(null);
-      this.emit({ type: 'announce', text: 'Assistant replied' });
-    }
-    if (result === 'stopped') this.emit({ type: 'announce', text: 'Stopped' });
+    if (result === 'complete') this.models.setBanner(null);
+    if (result !== 'error') this.emit({ type: 'announce', text: result === 'complete' ? 'Assistant replied' : 'Stopped' });
   }
 
   private addMessage(role: 'user' | 'assistant', parts: UiPart[], selection?: SelectionAttachment, model?: string): string {

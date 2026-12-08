@@ -4,7 +4,9 @@ import type { ControllerDeps } from './controller-deps';
 import type { ChatViewEvent, SelectionAttachment } from './events';
 import type { MessageState } from './message-state';
 import type { ModelCoordinator } from './models';
-import { errorReason, fromStored, messageText, retrySeed, toStored, toStoredMessages } from './session';
+import { errorReason, fromStored, messageText, toStored } from './session';
+import { rewindChat } from './session-rewind';
+import { fetchChat, type FetchedChat } from './session-load';
 import type { SnapshotFields } from './snapshot';
 
 export interface SessionHost {
@@ -14,6 +16,7 @@ export interface SessionHost {
   models: ModelCoordinator;
   emit: (e: ChatViewEvent) => void;
   reset: () => void;
+  turnActive: () => boolean;
 }
 
 export class SessionManager {
@@ -24,6 +27,7 @@ export class SessionManager {
   private needsSeed = false;
   private registered = false;
   private lastGood: Uint8Array | null = null;
+  loading = false;
 
   constructor(private readonly h: SessionHost) {
     this.id = h.deps.newId();
@@ -48,25 +52,37 @@ export class SessionManager {
   async resume(): Promise<void> {
     const id = this.h.deps.lastChatId.get();
     if (id === null) return;
-    try {
-      this.open(await this.h.deps.store.load(id));
-    } catch {
+    const fetched = await this.fetch(id);
+    if (fetched === null) return;
+    if ('error' in fetched) {
       await this.h.deps.lastChatId.set(null);
       this.h.emit({ type: 'chat-loaded', messages: [] });
+      return;
     }
+    await this.opened(fetched.chat);
   }
 
   async load(id: string): Promise<void> {
-    let chat: StoredChat;
-    try {
-      chat = await this.h.deps.store.load(id);
-    } catch (err) {
-      this.h.deps.notify(`Couldn't open chat: ${errorReason(err)}`);
+    const fetched = await this.fetch(id);
+    if (fetched === null) return;
+    if ('error' in fetched) {
+      this.h.deps.notify(`Couldn't open chat: ${errorReason(fetched.error)}`);
       return;
     }
+    await this.opened(fetched.chat, true);
+  }
+
+  private async fetch(id: string): Promise<FetchedChat | null> {
+    this.loading = true;
+    const fetched = await fetchChat(this.h.deps.store, id, this.h.turnActive);
+    this.loading = false;
+    return fetched;
+  }
+
+  private async opened(chat: StoredChat, remember = false): Promise<void> {
     this.open(chat);
-    await this.h.deps.lastChatId.set(chat.id);
-    await this.h.models.restore(chat.model);
+    if (remember) await this.h.deps.lastChatId.set(chat.id);
+    if (!this.h.turnActive()) await this.h.models.restore(chat.model);
   }
 
   private adopt(id: string, created: Date, title: string | null, extra: StoredChat['extra']): void {
@@ -126,21 +142,8 @@ export class SessionManager {
   }
 
   async rewind(): Promise<{ text: string; selection: SelectionAttachment | null } | null> {
-    const { messages } = this.h.state;
-    const reply = messages.at(-1);
-    const prompt = messages.at(-2);
-    if (reply?.role !== 'assistant' || reply.outcome !== 'error' || prompt?.role !== 'user') return null;
-    const kept = messages.slice(0, -2);
-    const transcript = toStoredMessages(kept);
-    const seed = retrySeed(this.lastGood, transcript);
-    try {
-      await this.h.deps.backend.reset(seed, this.id);
-    } catch (err) {
-      this.h.deps.notify(`Couldn't retry: ${errorReason(err)}`);
-      return null;
-    }
-    this.needsSeed = false;
-    this.h.emit({ type: 'chat-loaded', messages: kept });
-    return { text: messageText(prompt), selection: prompt.selection ?? null };
+    const prior = await rewindChat(this.h, this.id, this.lastGood);
+    if (prior !== null) this.needsSeed = false;
+    return prior;
   }
 }
