@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { renderTranscript, seedLimits } from '../../src/history/seed';
 import type { StoredMessage } from '../../src/history/types';
 
+const PERF_BUDGET_MS = process.env.CI ? 3000 : 500;
+
 const bytes = (s: string): number => new TextEncoder().encode(s).length;
 
 function msg(role: 'user' | 'assistant', text: string, extra: Partial<StoredMessage> = {}): StoredMessage {
@@ -70,7 +72,7 @@ describe('renderTranscript limits', () => {
     const messages = Array.from({ length: 2000 }, (_, i) => msg(i % 2 === 0 ? 'user' : 'assistant', `${String(i)}:${'z'.repeat(500)}`));
     const started = performance.now();
     const out = renderTranscript(messages, { maxBytes: 30_000, maxTokens: 1_000_000 });
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(performance.now() - started).toBeLessThan(PERF_BUDGET_MS);
     expect(bytes(out)).toBeLessThanOrEqual(30_000);
     expect(out).toContain('1999:');
     expect(out).toContain('(Earlier messages omitted.)');
