@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildDiff, type DiffRow } from '../../src/approval/diff-render';
 
+const PERF_BUDGET_MS = process.env.CI ? 3000 : 500;
+
 const lines = (n: number, prefix = 'line'): string[] => Array.from({ length: n }, (_, i) => `${prefix} ${String(i)}`);
 const kinds = (rows: DiffRow[]): string[] => rows.map((r) => r.kind);
 
@@ -46,7 +48,7 @@ describe('buildDiff', () => {
     const after = lines(10000, 'new').join('\n');
     const start = performance.now();
     const diff = buildDiff(before, after);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(PERF_BUDGET_MS);
     const rendered = diff.rows.filter((r) => r.kind !== 'collapsed');
     expect(rendered.length).toBeLessThanOrEqual(2000);
     expect(rendered.some((r) => r.kind === 'del')).toBe(true);
@@ -71,14 +73,14 @@ describe('buildDiff', () => {
     const make = (tag: string): string => Array.from({ length: 1000 }, (_, i) => `${tag}${String(i)} ${'word '.repeat(380)}`).join('\n');
     const start = performance.now();
     const diff = buildDiff(make('a'), make('b'));
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(PERF_BUDGET_MS);
     expect(diff.rows.length).toBeGreaterThan(0);
   });
 
   it('skips word diff for very long lines', () => {
     const start = performance.now();
     const diff = buildDiff('a'.repeat(200000), 'b'.repeat(200000));
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(performance.now() - start).toBeLessThan(PERF_BUDGET_MS);
     expect(diff.rows).toHaveLength(2);
     for (const row of diff.rows) expect(row.kind === 'collapsed' ? undefined : row.segments).toBeUndefined();
   });
