@@ -160,6 +160,18 @@ describe('create_note', () => {
     expect(events.map((e) => e.outcome)).toEqual(['awaiting-approval', 'failed']);
   });
 
+  it('reports applied and succeeds when the file is created but opening it throws', async () => {
+    const { app, run, read, events } = setup({});
+    app.workspace.getLeaf = (() => ({ openFile: () => Promise.reject(new Error('no leaf')) })) as unknown as typeof app.workspace.getLeaf;
+    expect(await run('create_note', { path: 'Idea.md', content: 'hi' })).toEqual({
+      ok: true,
+      path: 'Brainstorm/Idea.md',
+      note: 'Created, but could not open the note.',
+    });
+    expect(events.map((e) => e.outcome)).toEqual(['applied']);
+    expect(await read('Brainstorm/Idea.md')).toBe('hi');
+  });
+
   it('places bare names in the brainstorm folder and refuses duplicates', async () => {
     const { app, run, read, events } = setup({});
     expect(await run('create_note', { path: 'Idea.md', content: 'hi' })).toEqual({ ok: true, path: 'Brainstorm/Idea.md' });

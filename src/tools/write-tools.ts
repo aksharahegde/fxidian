@@ -6,6 +6,7 @@ import { isError, parseInput } from './read-tools';
 import { CreateNoteInput, EditNoteInput, toInputSchema } from './schemas';
 import type { FxHostToolLike, ToolDeps } from './types';
 
+const OPEN_FAILED = 'Created, but could not open the note.';
 const CONFLICT = 'The note changed while waiting for approval. Read it again and retry.';
 
 function message(err: unknown): string {
@@ -99,9 +100,9 @@ async function createNote(deps: ToolDeps, input: unknown, executionId: string): 
     approved = true;
     await ensureFolders(deps, checked.path);
     const file = await app.vault.create(checked.path, args.content);
-    await app.workspace.getLeaf('tab').openFile(file, { active: false });
+    const opened = await app.workspace.getLeaf('tab').openFile(file, { active: false }).then(() => true, () => false);
     deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'applied' });
-    return { ok: true, path: checked.path };
+    return opened ? { ok: true, path: checked.path } : { ok: true, path: checked.path, note: OPEN_FAILED };
   } catch (err) {
     if (approved) deps.reporter.report({ callId: executionId, name: 'create_note', outcome: 'failed' });
     return { error: message(err) };
