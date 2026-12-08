@@ -15,7 +15,7 @@ export interface ToolPillState {
   error?: string;
 }
 
-export type UiPart = { kind: 'text'; text: string } | { kind: 'tool'; tool: ToolPillState };
+export type UiPart = { kind: 'text'; text: string } | { kind: 'reasoning'; text: string } | { kind: 'tool'; tool: ToolPillState };
 
 export interface UiMessage {
   id: string;
@@ -23,7 +23,6 @@ export interface UiMessage {
   createdAt: Date;
   model?: string;
   parts: UiPart[];
-  reasoning?: string;
   selection?: SelectionAttachment;
   outcome?: 'complete' | 'stopped' | 'error';
   error?: string;

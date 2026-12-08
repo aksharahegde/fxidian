@@ -4,18 +4,19 @@ export class ThinkingBlock {
   private readonly text: Text;
   private readonly startedAt = Date.now();
   private timer: number | null;
-  private done = false;
+  private done: boolean;
+  private readonly replay: boolean;
 
-  constructor(parent: HTMLElement) {
-    this.el = parent.createEl('details', { cls: 'fxidian-thinking', prepend: true });
-    this.el.open = true;
+  constructor(parent: HTMLElement, opts: { replay?: boolean } = {}) {
+    this.el = parent.createEl('details', { cls: 'fxidian-thinking' });
+    this.replay = opts.replay === true;
+    this.el.open = !this.replay;
     this.summary = this.el.createEl('summary', { cls: 'fxidian-thinking-summary' });
+    this.done = opts.replay === true;
     this.text = document.createTextNode('');
     this.el.createDiv({ cls: 'fxidian-thinking-body' }).appendChild(this.text);
     this.renderSummary();
-    this.timer = window.setInterval(() => {
-      this.renderSummary();
-    }, 1000);
+    this.timer = this.replay ? null : window.setInterval(() => { this.renderSummary(); }, 1000);
   }
 
   append(delta: string): void {
@@ -39,8 +40,13 @@ export class ThinkingBlock {
   }
 
   private renderSummary(): void {
-    const s = String(this.seconds());
-    this.summary.setText(this.done ? `Thought for ${s}s` : `Thinking… ${s}s`);
+    if (this.replay) {
+      this.summary.setText('Thought');
+      return;
+    }
+    const n = this.seconds();
+    if (this.done) this.summary.setText(n < 1 ? 'Thought for <1s' : `Thought for ${String(n)}s`);
+    else this.summary.setText(`Thinking… ${String(n)}s`);
   }
 
   private stopTimer(): void {

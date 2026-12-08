@@ -32,13 +32,11 @@ export class MessageState {
         this.add(e.message);
         return;
       case 'text-delta':
-        this.appendText(e.messageId, e.delta);
+        this.appendStreamed(e.messageId, 'text', e.delta);
         return;
-      case 'reasoning-delta': {
-        const m = this.find(e.messageId);
-        if (m) m.reasoning = (m.reasoning ?? '') + e.delta;
+      case 'reasoning-delta':
+        this.appendStreamed(e.messageId, 'reasoning', e.delta);
         return;
-      }
       case 'tool':
         this.upsertTool(e.messageId, e.tool);
         return;
@@ -54,12 +52,12 @@ export class MessageState {
     }
   }
 
-  private appendText(messageId: string, delta: string): void {
+  private appendStreamed(messageId: string, kind: 'text' | 'reasoning', delta: string): void {
     const m = this.find(messageId);
     if (!m) return;
     const last: UiPart | undefined = m.parts[m.parts.length - 1];
-    if (last?.kind === 'text') last.text += delta;
-    else m.parts.push({ kind: 'text', text: delta });
+    if (last?.kind === kind) last.text += delta;
+    else m.parts.push({ kind, text: delta });
   }
 
   private upsertTool(messageId: string, tool: ToolPillState): void {
