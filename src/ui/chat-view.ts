@@ -68,6 +68,10 @@ export class ChatView extends ItemView {
     this.composer?.focus();
   }
 
+  prefillComposer(text: string): void {
+    this.composer?.prefill(text);
+  }
+
   override onClose(): Promise<void> {
     this.teardown();
     return Promise.resolve();

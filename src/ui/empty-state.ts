@@ -3,6 +3,8 @@ import type { ChatControllerPort } from '../chat/port';
 import { isBlocked, trackState, type ChatUiState, type StateTracker } from './chat-state';
 import { logError, noteName, type Part } from './dom';
 
+export const BRAINSTORM_PREFILL = 'Brainstorm ideas for a new note about ';
+
 export interface Prefillable {
   prefill(text: string): void;
 }
@@ -80,7 +82,7 @@ export class EmptyState extends Component implements Part {
     const brainstorm = buttons.createEl('button', { text: 'Brainstorm' });
     brainstorm.disabled = blocked;
     brainstorm.addEventListener('click', () => {
-      this.composer.prefill('Brainstorm ideas for a new note about ');
+      this.composer.prefill(BRAINSTORM_PREFILL);
     });
   }
 }

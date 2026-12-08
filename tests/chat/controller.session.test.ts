@@ -20,6 +20,13 @@ const stored = (over: Partial<StoredChat> = {}): StoredChat => ({
 });
 
 describe('ChatController sessions', () => {
+  it('chatId exposes the current session id and changes on newChat', async () => {
+    const { controller } = makeController([]);
+    const first = controller.chatId;
+    await controller.newChat();
+    expect(controller.chatId).not.toBe(first);
+  });
+
   it('resume renders messages without reset; first send seeds once with the chat id', async () => {
     const { controller, backend, store, seen } = makeController([text, done], { lastChatId: 'old' });
     store.chats.set('old', stored());

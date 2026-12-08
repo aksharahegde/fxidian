@@ -7,6 +7,7 @@ const domGlobs = [
   'tests/chat/**/*.test.ts',
   'tests/history/history-modal*.test.ts',
   'tests/settings-tab.test.ts',
+  'tests/plugin-wiring.test.ts',
 ];
 
 export default defineConfig({

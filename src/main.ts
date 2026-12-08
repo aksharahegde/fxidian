@@ -1,18 +1,27 @@
 import { Plugin } from 'obsidian';
-import { parseSettings, type FxidianSettings } from './settings';
+import type { ChatController } from './chat/controller';
+import { supportsJspi } from './backend/libfx-backend';
+import { PluginData } from './plugin-data';
+import { wireDisabled, wirePlugin } from './plugin-wiring';
 
 export default class FxidianPlugin extends Plugin {
-  override settings: FxidianSettings = parseSettings(undefined);
+  private readonly pluginData = new PluginData(this);
+  private controller: ChatController | null = null;
 
   override async onload(): Promise<void> {
-    await this.loadSettings();
+    await this.pluginData.load();
+    if (!supportsJspi()) {
+      wireDisabled(this);
+      return;
+    }
+    this.controller = wirePlugin(this, this.pluginData);
   }
 
-  async loadSettings(): Promise<void> {
-    this.settings = parseSettings(await this.loadData());
-  }
-
-  async saveSettings(): Promise<void> {
-    await this.saveData(this.settings);
+  override onunload(): void {
+    const controller = this.controller;
+    this.controller = null;
+    controller?.dispose().catch((err: unknown) => {
+      console.error('fxidian: dispose failed', err);
+    });
   }
 }

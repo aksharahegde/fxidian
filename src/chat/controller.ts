@@ -33,6 +33,10 @@ export class ChatController implements ChatControllerPort {
     this.offReport = deps.channel.onReport((e) => { this.router.handle(e.callId, e.name, e.outcome); });
   }
 
+  get chatId(): string {
+    return this.sessions.id;
+  }
+
   snapshot(): ChatSnapshot {
     return { ...this.snap, messages: this.state.messages };
   }
