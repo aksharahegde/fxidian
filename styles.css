@@ -455,3 +455,18 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.fxidian-history-modal .suggestion-item.is-unreadable {
+  opacity: 0.6;
+}
+
+.fxidian-history-modal .fxidian-history-meta {
+  display: flex;
+  gap: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.fxidian-history-modal .fxidian-history-tag {
+  color: var(--text-error);
+}
