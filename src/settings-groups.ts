@@ -97,12 +97,15 @@ export function buildBehavior(ctx: GroupContext): void {
 export function buildFiles(ctx: GroupContext): void {
   const { container: c, settings: s } = ctx;
   heading(c, 'Files');
+  let chatFolder = s.chatFolder;
   const folderRow = (name: string, desc: string, key: 'chatFolder' | 'brainstormFolder'): void => {
     const text = validatedText(new Setting(c).setName(name), {
       initial: s[key],
       desc,
-      validate: validateFolder,
+      validate: (raw) =>
+        validateFolder(raw, { configDir: ctx.app.vault.configDir, chatFolder: key === 'brainstormFolder' ? chatFolder : undefined }),
       commit: (folder, t) => {
+        if (key === 'chatFolder') chatFolder = folder;
         t.setValue(folder);
         ctx.save({ [key]: folder });
       },

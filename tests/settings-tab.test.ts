@@ -162,6 +162,16 @@ describe('FxidianSettingTab', () => {
     expect(row('Brainstorm folder').querySelector('.fxidian-setting-error')).not.toBeNull();
   });
 
+  it('rejects folders in .obsidian and a brainstorm folder inside the chat folder', () => {
+    const { row, input, type, save } = setup();
+    type(input('Chat folder'), '.obsidian/chats', 'blur');
+    expect(row('Chat folder').textContent).toContain('Enter a folder inside the vault, outside .obsidian.');
+    expect(save).not.toHaveBeenCalled();
+    type(input('Brainstorm folder'), 'fxidian-chats/ideas', 'blur');
+    expect(row('Brainstorm folder').textContent).toContain('Brainstorm folder must differ from the chat folder.');
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('autosave toggle saves', () => {
     const { row, save } = setup();
     (row('Autosave chats').querySelector('.setting-item-control > div') as HTMLElement).click();
