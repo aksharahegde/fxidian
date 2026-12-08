@@ -1,4 +1,4 @@
-import { setIcon, setTooltip } from 'obsidian';
+import { setIcon, setTooltip, type Component } from 'obsidian';
 
 export interface Part {
   dispose(): void;
@@ -14,4 +14,14 @@ export function iconButton(parent: HTMLElement, icon: string, label: string, onC
 
 export function mutedLine(parent: HTMLElement, text: string): HTMLElement {
   return parent.createDiv({ cls: 'fxidian-muted', text });
+}
+
+export function mountComponent(owner: Component, child: Component & Part): Part {
+  owner.addChild(child);
+  return {
+    dispose: () => {
+      child.dispose();
+      owner.removeChild(child);
+    },
+  };
 }

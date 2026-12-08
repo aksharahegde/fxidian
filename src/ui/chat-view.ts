@@ -1,8 +1,12 @@
 import { ItemView, type HoverPopover, type WorkspaceLeaf } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { ChatSnapshot } from '../chat/events';
+import { BannerView } from './banner';
+import { Composer } from './composer';
 import { mountContextChip } from './context-chip';
-import type { Part } from './dom';
+import { mountComponent, type Part } from './dom';
+import { EmptyState } from './empty-state';
+import { LiveRegion } from './live-region';
 import { mountHeader } from './header';
 import { MessageList } from './message-list';
 
@@ -31,6 +35,7 @@ export class ChatView extends ItemView {
     leaf: WorkspaceLeaf,
     private readonly port: ChatControllerPort,
     private readonly openHistory: () => void,
+    private readonly openSettings: () => void,
   ) {
     super(leaf);
   }
@@ -70,11 +75,22 @@ export class ChatView extends ItemView {
       root.createDiv({ cls: 'fxidian-disabled', text: JSPI_MESSAGE });
       return;
     }
-    this.parts = [
-      mountHeader(root, this.port, this.openHistory),
-      mountContextChip(root, this.app, this.port),
-      mountTranscript(root, this, this.port),
-    ];
+    const header = mountHeader(root, this.port, this.openHistory);
+    const chip = mountContextChip(root, this.app, this.port);
+    const banner = mountComponent(this, new BannerView(root, this.port, this.openSettings));
+    let composer: Composer | null = null;
+    const emptyState = mountComponent(
+      this,
+      new EmptyState(root, this.port, {
+        prefill: (text) => {
+          composer?.prefill(text);
+        },
+      }),
+    );
+    const transcript = mountTranscript(root, this, this.port);
+    composer = new Composer(root, this.app, this.port);
+    const live = mountComponent(this, new LiveRegion(root, this.port));
+    this.parts = [header, chip, banner, emptyState, transcript, mountComponent(this, composer), live];
   }
 
   private disposeParts(): void {
