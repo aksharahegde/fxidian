@@ -12,7 +12,10 @@ const domGlobs = [
 
 export default defineConfig({
   resolve: {
-    alias: { obsidian: fileURLToPath(new URL('./tests/mocks/obsidian.ts', import.meta.url)) },
+    alias: {
+      obsidian: fileURLToPath(new URL('./tests/mocks/obsidian.ts', import.meta.url)),
+      'fxidian-core-wasm': fileURLToPath(new URL('./tests/mocks/wasm-stub.ts', import.meta.url)),
+    },
   },
   test: {
     projects: [

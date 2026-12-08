@@ -14,7 +14,7 @@ Out of scope: history sync, encryption, multiple providers, terminal (`fx-term.w
 
 ## Commands
 
-- `npm run build`: `tsc --noEmit` then esbuild production bundle; emits `main.js` and copies `node_modules/libfx/fx-core.wasm` to `fx-core.wasm`.
+- `npm run build`: `tsc --noEmit` then esbuild production bundle; emits `main.js` with `node_modules/libfx/fx-core.wasm` embedded (no separate wasm file; BRAT and the installer only fetch `main.js`, `manifest.json`, `styles.css`).
 - `npm run dev`: esbuild watch.
 - `npm run typecheck`: `tsc --noEmit`.
 - `npm run lint`: `eslint .`.

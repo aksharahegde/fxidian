@@ -1,7 +1,9 @@
 import esbuild from 'esbuild';
 import builtins from 'builtin-modules';
-import { copyFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
+const wasmSource = resolve('node_modules/libfx/fx-core.wasm');
 const production = process.argv[2] === 'production';
 
 const options = {
@@ -12,18 +14,18 @@ const options = {
   platform: 'browser',
   target: 'es2022',
   conditions: ['browser'],
+  loader: { '.wasm': 'binary' },
+  alias: { 'fxidian-core-wasm': wasmSource },
   external: ['obsidian', 'electron', ...builtins],
   sourcemap: production ? false : 'inline',
   minify: production,
   logLevel: 'info',
 };
 
-const wasmSource = 'node_modules/libfx/fx-core.wasm';
 if (!existsSync(wasmSource)) {
   console.error(`Missing ${wasmSource}. Run npm install first.`);
   process.exit(1);
 }
-copyFileSync(wasmSource, 'fx-core.wasm');
 
 if (production) {
   await esbuild.build(options);

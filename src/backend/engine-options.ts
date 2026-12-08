@@ -8,7 +8,7 @@ import type { FxHostToolLike } from '../tools/types';
 import type { PromptContext } from './types';
 
 export interface BackendDeps {
-  wasmUrl: string;
+  wasm: Uint8Array;
   settings: () => FxidianSettings;
   baseInstructions: () => string;
   tools: () => FxHostToolLike[];
@@ -80,7 +80,7 @@ export function buildEngineOptions(
     instructions,
     tools,
     fetch: (input, init) => window.fetch(input, init),
-    wasm: deps.wasmUrl,
+    wasm: deps.wasm,
     sessionId: state.sessionId,
     checkpoint,
     onEvent: (event) => {

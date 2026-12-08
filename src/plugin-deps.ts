@@ -1,9 +1,10 @@
-import { Notice, normalizePath, type Plugin } from 'obsidian';
+import { Notice, type Plugin } from 'obsidian';
 import { SessionApprover } from './approval/approver';
 import { ApprovalChannel } from './approval/channel';
 import { createModalPrompt } from './approval/diff-modal';
 import { DEFAULT_INSTRUCTIONS } from './backend/instructions';
 import { LibfxBackend } from './backend/libfx-backend';
+import { FX_CORE_WASM } from './backend/wasm-asset';
 import { ChatController } from './chat/controller';
 import { checkConnection } from './chat/connection';
 import { NoteAttachmentTracker, resolvePrompt } from './context';
@@ -37,7 +38,7 @@ export function buildRuntime(plugin: Plugin, data: PluginData): Runtime {
   const turn = new TurnRef();
   const lookup: { modelInfo: (id: string) => ModelInfo | undefined } = { modelInfo: () => undefined };
   const backend = new LibfxBackend({
-    wasmUrl: app.vault.adapter.getResourcePath(normalizePath(dir + '/fx-core.wasm')),
+    wasm: FX_CORE_WASM,
     settings,
     baseInstructions: () => settings().instructionsOverride.trim() || DEFAULT_INSTRUCTIONS,
     tools: () => buildTools({ app, approver, settings, turn, reporter: channel }),

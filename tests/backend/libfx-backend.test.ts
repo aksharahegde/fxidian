@@ -69,7 +69,7 @@ function setup(overrides: { settings?: Record<string, unknown>; contextLength?: 
   const probe = vi.fn((baseUrl: string) => Promise.resolve(baseUrl !== '' && (overrides.reachable ?? true)));
   const onSessionReset = vi.fn();
   const deps: BackendDeps = {
-    wasmUrl: 'app://wasm',
+    wasm: new Uint8Array([0, 97, 115, 109]),
     settings: () => parseSettings({ defaultModel: 'a', ...overrides.settings }),
     baseInstructions: () => 'base',
     tools: () => [],
@@ -175,7 +175,7 @@ describe('LibfxBackend', () => {
     await collect(backend.send('q', ctx, new AbortController().signal));
     const o = fake.created[0];
     expect(o?.provider).toMatchObject({ baseUrl: 'http://127.0.0.1:11434/v1' });
-    expect(o?.wasm).toBe(deps.wasmUrl);
+    expect(o?.wasm).toBe(deps.wasm);
     expect(o?.fetch).toBeDefined();
   });
 
