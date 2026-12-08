@@ -100,15 +100,17 @@ function makePlugin() {
   const views: string[] = [];
   const hover = vi.fn();
   const settingTab = vi.fn();
+  const ribbon = vi.fn();
   Object.assign(plugin, {
     app,
+    addRibbonIcon: ribbon,
     addCommand: (c: Command) => commands.push(c),
     registerView: (t: string) => views.push(t),
     registerEvent: vi.fn(),
     registerHoverLinkSource: hover,
     addSettingTab: settingTab,
   });
-  return { plugin, commands, views, app, hover, settingTab };
+  return { plugin, commands, views, app, hover, settingTab, ribbon };
 }
 
 describe('FxidianPlugin lifecycle', () => {
@@ -120,6 +122,12 @@ describe('FxidianPlugin lifecycle', () => {
     expect(hoisted.constructed).toBe(0);
     expect(views).toEqual([VIEW_TYPE]);
     expect(commands.map((c) => c.id)).toEqual(['open-chat']);
+  });
+
+  it('adds a ribbon icon with the fxidian logo', async () => {
+    const { plugin, ribbon } = makePlugin();
+    await plugin.onload();
+    expect(ribbon).toHaveBeenCalledWith('fxidian', 'Open fxidian chat', expect.any(Function));
   });
 
   it('registers the six commands, hover source, and settings tab', async () => {

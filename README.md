@@ -1,3 +1,5 @@
+<p align="center"><img src="fxidian.svg" alt="fxidian logo" width="120"></p>
+
 # fxidian
 
 fxidian is a minimal Obsidian chat plugin for a local Ollama model. Chat with the open note, approve edits through a diff, and create notes while brainstorming. Chats are saved as Markdown in your vault. Desktop only.

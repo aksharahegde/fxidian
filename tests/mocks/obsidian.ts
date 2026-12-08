@@ -21,6 +21,7 @@ export class Plugin {
 }
 export const normalizePath = (p: string): string => p.replace(/[\\/]+/g, '/').replace(/^\/|\/$/g, '');
 export const requestUrl = vi.fn();
+export const addIcon = vi.fn();
 export function getAllTags(cache: {
   frontmatter?: Record<string, unknown>;
   tags?: { tag: string }[];
