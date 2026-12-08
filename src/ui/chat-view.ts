@@ -12,16 +12,16 @@ import { MessageList } from './message-list';
 
 export const VIEW_TYPE = 'fxidian-chat';
 export const VIEW_ICON = 'fxidian';
-// Monochrome fxidian.svg (gem + chat bubble) in Obsidian's 100x100 icon box; follows the theme via currentColor.
+// Monochrome fxidian.svg (gem + "fx" badge) in Obsidian's 100x100 icon box; follows the theme via currentColor.
 export const VIEW_ICON_SVG = `<g transform="scale(0.77) translate(-39 -28)" fill="currentColor">
-<mask id="fxidian-bubble-cut"><rect width="180" height="180" fill="white"/><rect x="98" y="102" width="64" height="48" rx="14" fill="black"/></mask>
-<g mask="url(#fxidian-bubble-cut)">
+<mask id="fxidian-badge-cut"><rect width="180" height="180" fill="white"/><rect x="94" y="98" width="72" height="56" rx="16" fill="black"/></mask>
+<g mask="url(#fxidian-badge-cut)">
 <path d="M78 30 L112 52 L120 100 L90 146 L58 118 L52 70 Z" opacity="0.75"/>
 <path d="M78 30 L112 52 L90 96 Z" opacity="0.45"/>
 <path d="M90 96 L120 100 L90 146 Z"/>
 </g>
-<mask id="fxidian-dots-cut"><rect width="180" height="180" fill="white"/><circle cx="118" cy="126" r="4" fill="black"/><circle cx="130" cy="126" r="4" fill="black"/><circle cx="142" cy="126" r="4" fill="black"/></mask>
-<g mask="url(#fxidian-dots-cut)"><rect x="104" y="108" width="52" height="36" rx="10"/><path d="M116 144 L112 156 L126 144 Z"/></g>
+<mask id="fxidian-fx-cut"><rect width="180" height="180" fill="white"/><path d="M120 140 V120 Q120 112 128 112 M114 124 H126 M132 122 L146 140 M146 122 L132 140" fill="none" stroke="black" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<rect x="100" y="104" width="60" height="44" rx="12" mask="url(#fxidian-fx-cut)"/>
 </g>`;
 
 const JSPI_MESSAGE = 'fxidian needs a newer Obsidian (WebAssembly JSPI unavailable). Update Obsidian.';

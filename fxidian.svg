@@ -4,9 +4,6 @@
   <path d="M78 30 L112 52 L90 96 Z" fill="#a78bfa"/>
   <path d="M52 70 L78 30 L90 96 L58 118 Z" fill="#6d28d9"/>
   <path d="M90 96 L120 100 L90 146 Z" fill="#5b21b6"/>
-  <rect x="104" y="108" width="52" height="36" rx="10" fill="#fafaf9"/>
-  <path d="M116 144 L112 156 L126 144 Z" fill="#fafaf9"/>
-  <circle cx="118" cy="126" r="4" fill="#1e1b2e"/>
-  <circle cx="130" cy="126" r="4" fill="#1e1b2e"/>
-  <circle cx="142" cy="126" r="4" fill="#1e1b2e"/>
+  <rect x="100" y="104" width="60" height="44" rx="12" fill="#fafaf9" stroke="#1e1b2e" stroke-width="6"/>
+  <path d="M120 140 V120 Q120 112 128 112 M114 124 H126 M132 122 L146 140 M146 122 L132 140" stroke="#1e1b2e" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
