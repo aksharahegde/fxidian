@@ -1,4 +1,4 @@
-import type { Plugin } from 'obsidian';
+import type { Plugin, TFile, WorkspaceLeaf } from 'obsidian';
 import type { ChatController } from './chat/controller';
 import type { VaultChatStore } from './history/store';
 import type { PluginData } from './plugin-data';
@@ -15,10 +15,22 @@ const report = (what: string) => (err: unknown): void => {
   console.error(`fxidian: ${what} failed`, err);
 };
 
+function leafFile(leaf: WorkspaceLeaf): TFile | null {
+  const { file } = leaf.view as { file?: TFile | null };
+  return file ?? null;
+}
+
 export function wireStartup({ plugin, data, controller, store }: StartupDeps): void {
   const { workspace, metadataCache } = plugin.app;
   const syncActiveNote = (): void => {
-    controller.setActiveNote(eligibleNotePath(workspace.getActiveFile(), data.settings.chatFolder));
+    const folder = data.settings.chatFolder;
+    const active = eligibleNotePath(workspace.getActiveFile(), folder);
+    if (active !== null) {
+      controller.setActiveNote(active);
+      return;
+    }
+    const remains = workspace.getLeavesOfType('markdown').some((leaf) => eligibleNotePath(leafFile(leaf), folder) !== null);
+    if (!remains) controller.setActiveNote(null);
   };
   plugin.registerEvent(workspace.on('active-leaf-change', syncActiveNote));
   plugin.registerEvent(workspace.on('file-open', syncActiveNote));
