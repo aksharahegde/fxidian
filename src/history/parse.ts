@@ -31,7 +31,7 @@ function parseUserBody(lines: string[]): Pick<StoredMessage, 'text' | 'selection
   if (lines[i] === '') i++;
   return {
     text: lines.slice(i).join('\n'),
-    selection: { notePath: `${head[1] ?? ''}.md`, text: restore(quoted.join('\n')) },
+    selection: { notePath: `${restore(head[1] ?? '')}.md`, text: restore(quoted.join('\n')) },
   };
 }
 
@@ -44,7 +44,7 @@ function parseAssistantBody(lines: string[]): { text: string; tools: StoredTool[
     const name = tool?.[1] ?? '';
     if (!tool || !id || !isToolName(name)) break;
     const entry: StoredTool = {
-      callId: id[1] ?? '',
+      callId: restore(id[1] ?? ''),
       name,
       outcome: tool[3] as StoredTool['outcome'],
     };

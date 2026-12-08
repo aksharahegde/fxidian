@@ -10,7 +10,7 @@ function userBody(m: StoredMessage): string {
   const text = escapeBody(m.text);
   if (!m.selection) return text;
   const quoted = neutralize(m.selection.text).split('\n').map((l) => `> ${l}`);
-  const head = `> [!quote] Selection from [[${stripMd(m.selection.notePath)}]]`;
+  const head = `> [!quote] Selection from [[${neutralize(stripMd(m.selection.notePath))}]]`;
   return `${[head, ...quoted].join('\n')}\n\n${text}`;
 }
 
@@ -19,7 +19,7 @@ function assistantBody(m: StoredMessage): string {
   if (m.tools.length === 0) return text;
   const callouts = m.tools.flatMap((t) => {
     const target = t.target ? ` ${neutralize(t.target.replace(/\s+/g, ' '))}` : '';
-    return [`> [!tool]- ${t.name}${target} (${t.outcome})`, `> id: ${t.callId}`];
+    return [`> [!tool]- ${t.name}${target} (${t.outcome})`, `> id: ${neutralize(t.callId)}`];
   });
   return `${callouts.join('\n')}\n\n${text}`;
 }

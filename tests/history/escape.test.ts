@@ -6,7 +6,7 @@ import type { StoredChat } from '../../src/history/types';
 const E = '\u{2060}';
 const T = '```';
 const dangerous = [
-  `${T}dataviewjs\ndv.x()\n${T}`,
+  `${T}dataviewjs\ndv.x()\n${T}`.replace('dataviewjs', ' dataviewjs'),
   `- > ${T}dataviewjs`,
   '    ~~~dataview',
   '`$= dv.x`',
@@ -17,7 +17,6 @@ const dangerous = [
   `${T}\u{feff}dataviewjs`,
   `${T}\u{3000}dataviewjs`,
   `${T}\u{2002}dataviewjs`,
-  `${T}\r\ndataviewjs`,
   '<code>$= dv.x</code>',
   '<CODE>&#61; x</code>',
   '<%* tR += 1 %>',
@@ -25,6 +24,8 @@ const dangerous = [
 ];
 const corpus = [
   'plain text',
+  `${T}\r\ndataviewjs`,
+  `${T}\ndataviewjs\n${T}`,
   ...dangerous,
   `a${E}b ${E}${E} ${T}${E}x ${T}${E}${E}js`,
   E,
@@ -42,14 +43,28 @@ describe('escapeBody executable markdown', () => {
     const out = escapeBody(s);
     expect(out).not.toMatch(/(`{3,}|~{3,})[ \t]*dataview/);
     expect(out).not.toMatch(/`+[\s>]*\$?=/);
-    expect(out).not.toMatch(/`{3}(?!\u{2060})|~{3}(?!\u{2060})|<[cC%]/u);
+    expect(out).not.toMatch(/(`{3}|~{3})(?![\u{2060}`~]|[ \t]*(?:\r|\n|$))|<[cC%]/u);
     expect(out).toContain(E);
+  });
+});
+
+describe('bare fences', () => {
+  it('leaves closing fences untouched', () => {
+    const out = escapeBody(`${T}js\ncode\n${T}`);
+    expect(out.split('\n')[2]).toBe(T);
+    expect(unescapeBody(out)).toBe(`${T}js\ncode\n${T}`);
+  });
+  it.each([`${T}\n`, `${T}  \r\n`, `~~~ `, T])('does not mark bare %j', (s) => {
+    expect(escapeBody(s)).toBe(s);
+  });
+  it('still marks NBSP-trailed fence', () => {
+    expect(escapeBody(`${T}\u{a0}\n`)).toContain(E);
   });
 });
 
 describe('selections and tool targets', () => {
   it('neutralizes and restores both', () => {
-    const selection = { notePath: 'A.md', text: `${T}dataviewjs\nx\n${T}` };
+    const selection = { notePath: '`$= x`/A.md', text: `${T}dataviewjs\nx\n${T}` };
     const target = '`$= dv.x`';
     const c: StoredChat = {
       id: 'abc',
@@ -60,7 +75,7 @@ describe('selections and tool targets', () => {
       context: null,
       messages: [
         { role: 'user', time: new Date(2026, 11, 7, 9, 1), text: 'hi', tools: [], selection },
-        { role: 'assistant', time: new Date(2026, 11, 7, 9, 2), model: 'm', text: 'ok', tools: [{ callId: 'c1', name: 'read_note', target, outcome: 'done' }] },
+        { role: 'assistant', time: new Date(2026, 11, 7, 9, 2), model: 'm', text: 'ok', tools: [{ callId: `${T}js x`, name: 'read_note', target, outcome: 'done' }] },
       ],
     };
     const file = serializeChat(c);
@@ -69,6 +84,7 @@ describe('selections and tool targets', () => {
     const parsed = parseChat(file);
     expect(parsed.ok && parsed.chat.messages[0]?.selection).toEqual(selection);
     expect(parsed.ok && parsed.chat.messages[1]?.tools[0]?.target).toBe(target);
+    expect(parsed.ok && parsed.chat.messages[1]?.tools[0]?.callId).toBe(`${T}js x`);
   });
 });
 
