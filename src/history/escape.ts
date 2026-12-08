@@ -4,7 +4,7 @@ const ESCAPED = new RegExp(`^\\\\+${MARKERS}`);
 
 const MARK = '\u{2060}';
 const MARK_RUN = /\u{2060}+/gu;
-const BARE_END = '(?![ \\t]*(?:\\r|\\n|$))';
+const BARE_END = '(?![ \\t]*(?:\\r?\\n|$))';
 const FENCE_RUN = new RegExp(`(?<!\`)\`{3,}(?!\`)${BARE_END}|(?<!~)~{3,}(?!~)${BARE_END}`, 'g');
 // Only Dataview's default inline prefixes ("=" and "$=") are handled.
 const INLINE_QUERY = /(?<!`)`+(?!`)(?=[\s>]*\$?=)/g;

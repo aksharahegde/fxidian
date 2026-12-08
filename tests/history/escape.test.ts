@@ -15,6 +15,7 @@ const dangerous = [
   '`\n>= x`',
   `${T}\u{a0}dataview`,
   `${T}\u{feff}dataviewjs`,
+  `${T}\rdataviewjs`,
   `${T}\u{3000}dataviewjs`,
   `${T}\u{2002}dataviewjs`,
   '<code>$= dv.x</code>',
@@ -43,7 +44,7 @@ describe('escapeBody executable markdown', () => {
     const out = escapeBody(s);
     expect(out).not.toMatch(/(`{3,}|~{3,})[ \t]*dataview/);
     expect(out).not.toMatch(/`+[\s>]*\$?=/);
-    expect(out).not.toMatch(/(`{3}|~{3})(?![\u{2060}`~]|[ \t]*(?:\r|\n|$))|<[cC%]/u);
+    expect(out).not.toMatch(/(`{3}|~{3})(?![\u{2060}`~]|[ \t]*(?:\r?\n|$))|<[cC%]/u);
     expect(out).toContain(E);
   });
 });
