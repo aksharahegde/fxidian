@@ -53,10 +53,11 @@ export function buildModel(ctx: GroupContext): void {
       t.setValue(s.defaultModel).setPlaceholder('qwen3:8b').onChange((v) => { ctx.save({ defaultModel: v.trim() }); }),
     );
   } else {
-    const names = ctx.modelNames.includes(s.defaultModel) || s.defaultModel === '' ? ctx.modelNames : [s.defaultModel, ...ctx.modelNames];
+    const names = s.defaultModel === '' || ctx.modelNames.includes(s.defaultModel) ? ctx.modelNames : [s.defaultModel, ...ctx.modelNames];
     model.addDropdown((d) => {
+      d.addOption('', 'Select a model');
       for (const n of names) d.addOption(n, n);
-      d.setValue(s.defaultModel === '' ? (names[0] ?? '') : s.defaultModel).onChange((v) => { ctx.save({ defaultModel: v }); });
+      d.setValue(s.defaultModel).onChange((v) => { ctx.save({ defaultModel: v }); });
     });
   }
   new Setting(c)

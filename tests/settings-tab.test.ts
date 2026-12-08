@@ -87,10 +87,18 @@ describe('FxidianSettingTab', () => {
   it('model dropdown lists discovered models and saves choice', () => {
     const { row, save } = setup();
     const select = row('Default model').querySelector('select') as HTMLSelectElement;
-    expect([...select.options].map((o) => o.value)).toEqual(['qwen3:8b', 'llama3']);
+    expect([...select.options].map((o) => o.value)).toEqual(['', 'qwen3:8b', 'llama3']);
+    expect(select.value).toBe('');
     select.value = 'llama3';
     select.dispatchEvent(new Event('change'));
     expect(save).toHaveBeenCalledWith({ defaultModel: 'llama3' });
+  });
+
+  it('model dropdown keeps a saved model missing from the list', () => {
+    const { row } = setup({}, { defaultModel: 'gone:1b' });
+    const select = row('Default model').querySelector('select') as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual(['', 'gone:1b', 'qwen3:8b', 'llama3']);
+    expect(select.value).toBe('gone:1b');
   });
 
   it('model falls back to text when no models', () => {
