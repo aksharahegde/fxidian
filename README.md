@@ -6,7 +6,7 @@ fxidian is a minimal Obsidian chat plugin for a local Ollama model. Chat with th
 
 - Chat sidebar that follows your theme and fonts.
 - Context chip showing the open note, with an eye toggle to include or exclude it.
-- Streaming replies with collapsible reasoning and one tool pill per tool call.
+- Streaming replies with collapsible reasoning (one block per thinking step, in order) and one tool pill per tool call.
 - Five vault tools: read the active note, read a note, search notes, edit a note (find and replace), create a note.
 - Every write opens a diff modal first. Auto-apply is off by default.
 - Ask about selected text and brainstorm new notes into a configurable folder.
@@ -92,6 +92,7 @@ Model
 
 - Default model
 - Temperature (0 to 2)
+- Thinking: Show (default) displays the model reasoning, Hide keeps reasoning but does not display it, Off asks thinking models (for example `qwen3`) not to reason. Show and Hide apply to the next message; Off applies to new chats, opened chats, and after switching model.
 - Context length (`num_ctx`, blank for the model default)
 
 Behavior

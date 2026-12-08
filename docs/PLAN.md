@@ -60,10 +60,10 @@ type ChatEvent =
 4. **Write approval**: every write shows a diff modal (Apply / Reject). Setting "auto-apply" off by default. Rejection returns `{ rejected: true }` to the model.
 5. **Streaming render**: plain text while streaming, `MarkdownRenderer.render` on turn end (throttled re-render via rAF optional). Clickable `[[wikilinks]]`.
 6. **Tool status pills**: running / done / error, keyed by call id.
-7. **Reasoning**: collapsible "thinking" block for `reasoning_delta` (qwen3, deepseek-r1).
-8. **Model discovery**: `/api/tags`, filter embedding models, `/api/show` for context length + tool support (`capabilities` includes `tools`); warn on models without tool support.
+7. **Reasoning**: collapsible "thinking" block for `reasoning_delta` (qwen3, deepseek-r1), one block per reasoning segment, inline in stream order (reasoning after a tool call gets a new block after the pill). Reasoning is a `UiPart` (`kind: 'reasoning'`), never persisted. Setting "Thinking": Show (default), Hide (reasoning events dropped in the turn runner, applies next message), Off (sends `reasoning_effort: 'none'` in the model `request` for models whose capabilities include `thinking`; Ollama `/v1` ignores `think: false`; applies on next engine build: new chat, opened chat, model switch).
+8. **Model discovery**: `/api/tags`, filter embedding models, `/api/show` for context length, tool support (`capabilities` includes `tools`) and thinking support (`thinking`); warn on models without tool support.
 9. **Commands**: open chat, "Ask about selection", "Brainstorm new note", new chat.
-10. **Settings**: Ollama base URL, default model, temperature, num_ctx, instructions override, auto-apply writes, brainstorm folder (default `Brainstorm/`), chat folder (default `fxidian-chats/`), autosave on/off.
+10. **Settings**: Ollama base URL, default model, temperature, thinking (show / hide / off), num_ctx, instructions override, auto-apply writes, brainstorm folder (default `Brainstorm/`), chat folder (default `fxidian-chats/`), autosave on/off.
 11. **Chat history as Markdown** (see section 4a): autosave after each turn, history picker (fuzzy modal) to reopen a chat, delete chat, "Open chat file" to view it as a normal note.
 
 Not in MVP: RAG/embeddings, multi-file batch edits, images, editing a chat file by hand and having edits change the live session (file is reloaded only on open).
