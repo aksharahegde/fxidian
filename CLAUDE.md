@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Foundation (phases 1 to 4, 5b store) built; next: chat UI plan. `docs/PLAN.md` is the source of truth for scope, architecture, and phases; read it before starting any phase. `docs/*.pdf` (the original Gemini transcript) is gitignored and contains libfx API calls that do not exist; PLAN.md section 1 lists the corrections.
+Phases 1 to 6 built (foundation plus chat UI plan, all automated gates green); next: manual Obsidian checklist (PLAN section 7), then phase 7 release. `docs/PLAN.md` is the source of truth for scope, architecture, and phases; read it before starting any phase. `docs/*.pdf` (the original Gemini transcript) is gitignored and contains libfx API calls that do not exist; PLAN.md section 1 lists the corrections.
 
 ## Project
 
