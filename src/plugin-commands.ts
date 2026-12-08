@@ -55,6 +55,7 @@ export async function askAboutSelection(deps: CommandDeps, editor: Pick<Editor, 
 }
 
 async function openChatFileForCurrent(deps: CommandDeps): Promise<void> {
+  await activateView(deps.app);
   const summary = (await deps.store.list()).find((s) => s.id === deps.controller.chatId);
   if (summary === undefined) {
     new Notice('No saved chat yet.');

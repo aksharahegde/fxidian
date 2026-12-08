@@ -171,6 +171,18 @@ describe('FxidianPlugin lifecycle', () => {
   });
 });
 
+describe('open-chat-file', () => {
+  it('activates the view first, then shows the notice when no chat is saved', async () => {
+    const { plugin, commands, app } = makePlugin();
+    await plugin.onload();
+    const reveal = vi.fn(() => Promise.resolve());
+    Object.assign(app.workspace, { getLeavesOfType: () => [new MockLeaf()], revealLeaf: reveal });
+    commands.find((c) => c.id === 'open-chat-file')?.callback?.();
+    await vi.waitFor(() => { expect(noticeLog).toEqual(['No saved chat yet.']); });
+    expect(reveal).toHaveBeenCalledOnce();
+  });
+});
+
 describe('PluginData', () => {
   it('keeps lastChatId apart from settings and serializes saves', async () => {
     const saved: unknown[] = [];
