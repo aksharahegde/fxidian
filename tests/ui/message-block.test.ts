@@ -80,6 +80,61 @@ describe('MessageBlock', () => {
     expect(parent.querySelector<HTMLDetailsElement>('[data-message-id="t2"] details')?.open).toBe(false);
   });
 
+  it('renders reasoning segments inline in stream order', () => {
+    const b = block(assistant('s1'));
+    const body = parent.querySelector('[data-message-id="s1"] .fxidian-message-body');
+    const kinds = (): string[] => [...(body?.children ?? [])].map((c) => c.className.split(' ')[0] ?? '');
+    b.appendReasoning('a');
+    b.upsertTool(pillState('t'));
+    b.appendReasoning('b');
+    const blocks = parent.querySelectorAll<HTMLDetailsElement>('[data-message-id="s1"] .fxidian-thinking');
+    expect(blocks.length).toBe(2);
+    expect(blocks[0]?.open).toBe(false);
+    expect(blocks[1]?.open).toBe(true);
+    b.appendText('done');
+    expect(blocks[1]?.open).toBe(false);
+    expect(kinds()).toEqual(['fxidian-thinking', 'fxidian-pill', 'fxidian-thinking', 'fxidian-streaming']);
+  });
+
+  it('populates stored reasoning parts as collapsed blocks in order', () => {
+    block(
+      assistant('p1', {
+        outcome: 'complete',
+        parts: [
+          { kind: 'reasoning', text: 'r1' },
+          { kind: 'tool', tool: pillState('a', { status: 'done' }) },
+          { kind: 'reasoning', text: 'r2' },
+          { kind: 'text', text: 'answer' },
+        ],
+      }),
+      false,
+    );
+    const body = parent.querySelector('[data-message-id="p1"] .fxidian-message-body');
+    const kinds = [...(body?.children ?? [])].map((c) => c.className.split(' ')[0]);
+    expect(kinds.slice(0, 4)).toEqual(['fxidian-thinking', 'fxidian-pill', 'fxidian-thinking', 'fxidian-md']);
+    for (const d of parent.querySelectorAll<HTMLDetailsElement>('.fxidian-thinking')) expect(d.open).toBe(false);
+  });
+
+  it('labels replayed reasoning "Thought" and live-rebuilt reasoning "Thinking"', () => {
+    const parts: UiMessage['parts'] = [{ kind: 'reasoning', text: 'r' }];
+    block(assistant('rp', { parts }), false);
+    block(assistant('rs', { parts }), true);
+    const label = (id: string): string | null | undefined => parent.querySelector(`[data-message-id="${id}"] summary`)?.textContent;
+    expect(label('rp')).toBe('Thought');
+    expect(label('rs')).toMatch(/^Thinking/);
+  });
+
+  it('copies only text segments, not reasoning', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const b = block();
+    b.appendReasoning('secret');
+    b.appendText('shown');
+    parent.querySelector<HTMLElement>('.fxidian-copy')?.click();
+    await vi.waitFor(() => { expect(writeText).toHaveBeenCalledWith('shown'); });
+    vi.unstubAllGlobals();
+  });
+
   it('renders Stopped on stop', async () => {
     const b = block();
     await b.finish('stopped');

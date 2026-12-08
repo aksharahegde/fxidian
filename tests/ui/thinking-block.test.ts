@@ -28,6 +28,30 @@ describe('ThinkingBlock', () => {
     expect(block.el.querySelector('summary')?.textContent).toBe('Thought for 2s');
   });
 
+  it('says under one second when collapsed immediately', () => {
+    const block = new ThinkingBlock(document.createElement('div'));
+    vi.advanceTimersByTime(400);
+    block.collapse();
+    expect(block.el.querySelector('summary')?.textContent).toBe('Thought for <1s');
+  });
+
+  it('replay starts collapsed, labelled Thought, with no timer', () => {
+    const block = new ThinkingBlock(document.createElement('div'), { replay: true });
+    block.append('x');
+    vi.advanceTimersByTime(5000);
+    block.collapse();
+    expect(block.el.open).toBe(false);
+    expect(block.el.querySelector('summary')?.textContent).toBe('Thought');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('appends after existing siblings', () => {
+    const parent = document.createElement('div');
+    parent.createDiv({ cls: 'first' });
+    const block = new ThinkingBlock(parent);
+    expect(parent.lastElementChild).toBe(block.el);
+  });
+
   it('lets the user re-open after collapse', () => {
     const block = new ThinkingBlock(document.createElement('div'));
     block.collapse();

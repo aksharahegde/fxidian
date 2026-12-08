@@ -17,6 +17,7 @@ export interface RunTurnArgs {
   tracker: ToolCallTracker;
   outcomes: Map<string, ToolOutcome>;
   emit: (e: ChatViewEvent) => void;
+  showReasoning?: boolean;
 }
 
 const isToolName = (name: string): name is ToolName => (TOOL_NAMES as readonly string[]).includes(name);
@@ -40,6 +41,7 @@ function handle(e: ChatEvent, a: RunTurnArgs, names: Map<string, ToolName>): voi
       a.emit({ type: 'text-delta', messageId: a.messageId, delta: e.delta });
       return;
     case 'reasoning':
+      if (a.showReasoning === false) return;
       a.emit({ type: 'reasoning-delta', messageId: a.messageId, delta: e.delta });
       return;
     case 'tool_start': {

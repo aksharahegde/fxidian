@@ -75,7 +75,7 @@ function setup(overrides: { settings?: Record<string, unknown>; contextLength?: 
     tools: () => [],
     turn,
     resolvePrompt: (text) => Promise.resolve(text),
-    modelInfo: () => ({ name: 'a', contextLength: overrides.contextLength ?? 40960, supportsTools: true }),
+    modelInfo: () => ({ name: 'a', contextLength: overrides.contextLength ?? 40960, supportsTools: true, supportsThinking: false }),
     createEngine: fake.create,
     probe,
     onSessionReset,

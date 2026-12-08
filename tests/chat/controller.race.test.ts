@@ -5,7 +5,7 @@ import type { ModelInfo } from '../../src/ollama/models';
 import { makeController } from './controller-harness';
 
 const done = { type: 'done', stopReason: 'stop' } as const;
-const info = (name: string): ModelInfo => ({ name, contextLength: 8192, supportsTools: true });
+const info = (name: string): ModelInfo => ({ name, contextLength: 8192, supportsTools: true, supportsThinking: false });
 const list = (...m: ModelInfo[]) => ({ listModels: () => Promise.resolve(m) });
 const stored = (over: Partial<StoredChat> = {}): StoredChat => ({
   id: 'old', title: 'Old', model: 'qwen3:8b', created: new Date(1), updated: new Date(2), context: null,

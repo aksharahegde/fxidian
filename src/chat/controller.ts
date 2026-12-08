@@ -116,6 +116,7 @@ export class ChatController implements ChatControllerPort {
       result = await runTurn({
         backend: this.deps.backend, text, ctx, signal: abort.signal, messageId: reply,
         tracker: this.router.tracker, outcomes: this.router.outcomes, emit: (e) => { this.emit(e); },
+        showReasoning: this.deps.settings().thinking !== 'hide',
       });
     } catch (err) {
       this.models.reportTurnError(err);

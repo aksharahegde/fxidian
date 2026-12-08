@@ -5,6 +5,7 @@ const DEFAULTS = {
   ollamaBaseUrl: 'http://127.0.0.1:11434',
   defaultModel: '',
   temperature: 0.7,
+  thinking: 'show',
   numCtx: null,
   instructionsOverride: '',
   autoApply: false,
@@ -23,6 +24,11 @@ describe('parseSettings', () => {
     const s = parseSettings({ temperature: 5, chatFolder: 'x' });
     expect(s.chatFolder).toBe('x');
     expect(s.temperature).toBe(0.7);
+  });
+
+  it('falls back to show for an invalid thinking value', () => {
+    expect(parseSettings({ thinking: 'loud' }).thinking).toBe('show');
+    expect(parseSettings({ thinking: 'off' }).thinking).toBe('off');
   });
 
   it('normalizes folders', () => {

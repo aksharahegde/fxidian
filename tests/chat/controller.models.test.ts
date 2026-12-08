@@ -3,8 +3,8 @@ import { OllamaCorsError } from '../../src/ollama/errors';
 import type { ModelInfo } from '../../src/ollama/models';
 import { makeController } from './controller-harness';
 
-const tools: ModelInfo = { name: 'qwen3:8b', contextLength: 8192, supportsTools: true };
-const plain: ModelInfo = { name: 'gemma:2b', contextLength: null, supportsTools: false };
+const tools: ModelInfo = { name: 'qwen3:8b', contextLength: 8192, supportsTools: true, supportsThinking: false };
+const plain: ModelInfo = { name: 'gemma:2b', contextLength: null, supportsTools: false, supportsThinking: false };
 const done = { type: 'done', stopReason: 'stop' } as const;
 const list = (...m: ModelInfo[]) => ({ listModels: () => Promise.resolve(m) });
 

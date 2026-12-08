@@ -6,11 +6,11 @@ import { runTurn } from '../../src/chat/turn-runner';
 import { OllamaCorsError, OllamaUnreachableError } from '../../src/ollama/errors';
 import { FakeBackend, type Step } from './fake-backend';
 
-function run(script: Step[], outcomes = new Map<string, ToolOutcome>(), signal = new AbortController().signal) {
+function run(script: Step[], outcomes = new Map<string, ToolOutcome>(), signal = new AbortController().signal, showReasoning?: boolean) {
   const emitted: ChatViewEvent[] = [];
   const result = runTurn({
     backend: new FakeBackend(script), text: 'hi', ctx: { activePath: null, includeNote: false }, signal,
-    messageId: 'm', tracker: new ToolCallTracker(), outcomes, emit: (e) => emitted.push(e),
+    messageId: 'm', tracker: new ToolCallTracker(), outcomes, emit: (e) => emitted.push(e), showReasoning,
   });
   return { emitted, result };
 }
@@ -32,6 +32,18 @@ describe('runTurn', () => {
       ['s', 'cats', 'running'], ['s', undefined, 'done'], ['r', 'A.md', 'running'], ['r', undefined, 'error'],
     ]);
     expect(emitted[0]).toEqual({ type: 'reasoning-delta', messageId: 'm', delta: 'think' });
+  });
+
+  it('drops reasoning when hidden and passes it when shown', async () => {
+    const steps: Step[] = [{ type: 'reasoning', delta: 'think' }, { type: 'text', delta: 'ok' }];
+    const kinds = async (show: boolean | undefined) => {
+      const { emitted, result } = run(steps, new Map(), new AbortController().signal, show);
+      await result;
+      return emitted.map((e) => e.type);
+    };
+    expect(await kinds(false)).toEqual(['text-delta', 'turn-ended']);
+    expect(await kinds(true)).toEqual(['reasoning-delta', 'text-delta', 'turn-ended']);
+    expect(await kinds(undefined)).toEqual(['reasoning-delta', 'text-delta', 'turn-ended']);
   });
 
   it('maps recorded outcomes at tool_end, awaiting-approval being transient', async () => {

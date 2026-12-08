@@ -3,7 +3,7 @@ import { checkConnection } from '../../src/chat/connection';
 import { OllamaCorsError, OllamaUnreachableError } from '../../src/ollama/errors';
 
 const url = 'http://127.0.0.1:11434';
-const model = { name: 'qwen3:8b', contextLength: 8192, supportsTools: true };
+const model = { name: 'qwen3:8b', contextLength: 8192, supportsTools: true, supportsThinking: false };
 const ok = () => Promise.resolve();
 
 describe('checkConnection', () => {

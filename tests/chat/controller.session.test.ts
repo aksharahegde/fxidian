@@ -6,7 +6,7 @@ import { makeController } from './controller-harness';
 
 const done = { type: 'done', stopReason: 'stop' } as const;
 const text = { type: 'text', delta: 'hello' } as const;
-const info = (name: string): ModelInfo => ({ name, contextLength: 8192, supportsTools: true });
+const info = (name: string): ModelInfo => ({ name, contextLength: 8192, supportsTools: true, supportsThinking: false });
 const list = (...m: ModelInfo[]) => ({ listModels: () => Promise.resolve(m) });
 
 const stored = (over: Partial<StoredChat> = {}): StoredChat => ({
