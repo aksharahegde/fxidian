@@ -43,7 +43,47 @@ describe('runTurn', () => {
     const { emitted, result } = run(steps, outcomes);
     await result;
     const ends = emitted.flatMap((e) => (e.type === 'tool' && e.tool.status !== 'running' ? [e.tool.status] : []));
-    expect(ends).toEqual(['applied', 'error', 'done']);
+    expect(ends).toEqual(['applied', 'error', 'error']);
+  });
+
+  it('marks a write tool with no outcome as error and carries the short error text', async () => {
+    const { emitted, result } = run([
+      { type: 'tool_start', id: 'e', name: 'edit_note', input: { edits: [{ find: 'a', replace: 'b' }] } },
+      { type: 'tool_end', id: 'e', name: 'edit_note', isError: false, content: '{"error":"No match for find text."}' },
+      { type: 'tool_start', id: 'c', name: 'create_note' },
+      { type: 'tool_end', id: 'c', name: 'create_note', isError: false },
+    ]);
+    await result;
+    const tools = emitted.flatMap((e) => (e.type === 'tool' ? [e.tool] : []));
+    expect(tools[0]).toMatchObject({ callId: 'e', status: 'running', detail: '1 edit' });
+    expect(tools[1]).toEqual({ callId: 'e', name: 'edit_note', status: 'error', error: 'No match for find text.' });
+    expect(tools[3]).toEqual({ callId: 'c', name: 'create_note', status: 'error' });
+  });
+
+  it('keeps the error text for a failed outcome and never shows raw JSON for writes', async () => {
+    const outcomes = new Map<string, ToolOutcome>([['f', 'failed']]);
+    const { emitted, result } = run([
+      { type: 'tool_start', id: 'f', name: 'edit_note' },
+      { type: 'tool_end', id: 'f', name: 'edit_note', isError: false, content: '{"weird":1}' },
+    ], outcomes);
+    await result;
+    const last = emitted.flatMap((e) => (e.type === 'tool' ? [e.tool] : [])).at(-1);
+    expect(last).toEqual({ callId: 'f', name: 'edit_note', status: 'error' });
+  });
+
+  it('marks still-running pills as stopped when the turn is aborted', async () => {
+    const ac = new AbortController();
+    const { emitted, result } = run([
+      { type: 'tool_start', id: 'a', name: 'read_note', input: { path: 'A.md' } },
+      { type: 'tool_start', id: 'b', name: 'search_notes', input: { query: 'q' } },
+      { type: 'tool_end', id: 'b', name: 'search_notes', isError: false },
+      () => { ac.abort(); },
+      { type: 'text', delta: 'x' },
+    ], new Map(), ac.signal);
+    expect(await result).toBe('stopped');
+    const tools = emitted.flatMap((e) => (e.type === 'tool' ? [e.tool] : []));
+    expect(tools.at(-1)).toEqual({ callId: 'a', name: 'read_note', status: 'error', error: 'stopped' });
+    expect(tools.filter((t) => t.callId === 'b').map((t) => t.status)).toEqual(['running', 'done']);
   });
 
   it('returns stopped on abort and error on a generic throw', async () => {

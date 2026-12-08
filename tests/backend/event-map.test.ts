@@ -17,6 +17,16 @@ describe('mapTurnEvent', () => {
     });
   });
 
+  it('passes tool_end content through', () => {
+    expect(mapTurnEvent({ type: 'tool_end', id: '1', name: 'x', isError: false, content: '{"error":"no"}' })).toEqual({
+      type: 'tool_end',
+      id: '1',
+      name: 'x',
+      isError: false,
+      content: '{"error":"no"}',
+    });
+  });
+
   it('maps tool_end error flag', () => {
     expect(mapTurnEvent({ type: 'tool_end', id: '1', name: 'x', isError: true })).toEqual({
       type: 'tool_end',

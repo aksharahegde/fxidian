@@ -28,7 +28,7 @@ function setup() {
     plugin,
     data: { settings: parseSettings({}) } as unknown as PluginData,
     controller: { setActiveNote } as unknown as ChatController,
-    store: { pruneOrphans: () => Promise.resolve() },
+    store: { pruneOrphans: () => Promise.resolve(0) },
   });
   const fire = (): void => { handlers.get('active-leaf-change')?.(); };
   return { state, setActiveNote, fire };

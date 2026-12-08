@@ -1,8 +1,9 @@
 import type { ToolOutcome } from '../approval/channel';
 import type { ChatBackend, ChatEvent, PromptContext } from '../backend/types';
 import { OllamaCorsError, OllamaUnreachableError } from '../ollama/errors';
-import { TOOL_NAMES, type ToolName } from '../tools/names';
+import { TOOL_NAMES, WRITE_TOOLS, type ToolName } from '../tools/names';
 import type { ChatViewEvent, ToolStatus } from './events';
+import { inputSummary, toolErrorText } from './tool-info';
 import type { ToolCallTracker } from './tool-tracker';
 
 export type TurnResult = 'complete' | 'stopped' | 'error';
@@ -27,9 +28,9 @@ function targetOf(input: unknown): string | undefined {
   return typeof query === 'string' ? query : undefined;
 }
 
-function endStatus(outcome: ToolOutcome | undefined, isError: boolean): ToolStatus {
+function endStatus(name: ToolName, outcome: ToolOutcome | undefined, isError: boolean): ToolStatus {
   if (outcome === 'applied' || outcome === 'rejected') return outcome;
-  if (outcome === 'failed' || isError) return 'error';
+  if (outcome === 'failed' || isError || WRITE_TOOLS.includes(name)) return 'error';
   return 'done';
 }
 
@@ -45,16 +46,19 @@ function handle(e: ChatEvent, a: RunTurnArgs, names: Map<string, ToolName>): voi
       if (!isToolName(e.name)) return;
       names.set(e.id, e.name);
       a.tracker.start(e.id, e.name);
-      const tool = { callId: e.id, name: e.name, target: targetOf(e.input), status: 'running' as const };
+      const detail = inputSummary(e.name, e.input);
+      const tool = { callId: e.id, name: e.name, target: targetOf(e.input), status: 'running' as const, ...(detail && { detail }) };
       a.emit({ type: 'tool', messageId: a.messageId, tool });
       return;
     }
     case 'tool_end': {
       const name = names.get(e.id);
       if (!name) return;
-      const status = endStatus(a.outcomes.get(e.id), e.isError);
+      names.delete(e.id);
+      const status = endStatus(name, a.outcomes.get(e.id), e.isError);
+      const error = status === 'error' ? toolErrorText(name, e.content) : undefined;
       a.tracker.resolve(e.id);
-      a.emit({ type: 'tool', messageId: a.messageId, tool: { callId: e.id, name, status } });
+      a.emit({ type: 'tool', messageId: a.messageId, tool: { callId: e.id, name, status, ...(error && { error }) } });
       return;
     }
     case 'done':
@@ -65,6 +69,9 @@ function handle(e: ChatEvent, a: RunTurnArgs, names: Map<string, ToolName>): voi
 export async function runTurn(a: RunTurnArgs): Promise<TurnResult> {
   const names = new Map<string, ToolName>();
   const end = (outcome: TurnResult, error?: string): TurnResult => {
+    if (outcome === 'stopped') {
+      for (const [callId, name] of names) a.emit({ type: 'tool', messageId: a.messageId, tool: { callId, name, status: 'error', error: 'stopped' } });
+    }
     a.emit({ type: 'turn-ended', messageId: a.messageId, outcome, error });
     return outcome;
   };

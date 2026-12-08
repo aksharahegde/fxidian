@@ -5,7 +5,7 @@ export type TurnEventLike =
   | { type: 'reasoning_delta'; delta: string }
   | { type: 'user_message' }
   | { type: 'tool_start'; id: string; name: string; input?: unknown; inputPreview?: unknown }
-  | { type: 'tool_end'; id: string; name: string; isError?: boolean };
+  | { type: 'tool_end'; id: string; name: string; isError?: boolean; content?: string };
 
 export function mapTurnEvent(ev: TurnEventLike): ChatEvent | null {
   switch (ev.type) {
@@ -16,7 +16,7 @@ export function mapTurnEvent(ev: TurnEventLike): ChatEvent | null {
     case 'tool_start':
       return { type: 'tool_start', id: ev.id, name: ev.name, input: ev.input ?? ev.inputPreview };
     case 'tool_end':
-      return { type: 'tool_end', id: ev.id, name: ev.name, isError: ev.isError === true };
+      return { type: 'tool_end', id: ev.id, name: ev.name, isError: ev.isError === true, ...(ev.content === undefined ? {} : { content: ev.content }) };
     case 'user_message':
       return null;
   }

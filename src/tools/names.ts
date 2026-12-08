@@ -7,3 +7,5 @@ export const TOOL_NAMES = [
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
+
+export const WRITE_TOOLS: readonly ToolName[] = ['edit_note', 'create_note'];

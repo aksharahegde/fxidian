@@ -52,7 +52,7 @@ describe('ChatController send', () => {
     await controller.send('edit');
     const pills = tools(controller.snapshot().messages[1]?.parts ?? []);
     expect(pills.map((p) => [p.callId, p.target, p.status])).toEqual([
-      ['a', 'a.md', 'done'],
+      ['a', 'a.md', 'error'],
       ['b', 'b.md', 'rejected'],
     ]);
     expect(seen.some((e) => e.type === 'tool' && e.tool.callId === 'b' && e.tool.status === 'awaiting-approval')).toBe(true);
