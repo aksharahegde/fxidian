@@ -1,5 +1,13 @@
 import { setIcon, setTooltip, type Component } from 'obsidian';
 
+export const logError = (err: unknown): void => {
+  console.error('fxidian:', err);
+};
+
+export const fileName = (path: string): string => path.split('/').pop() ?? path;
+
+export const noteName = (path: string): string => fileName(path).replace(/\.md$/, '');
+
 export interface Part {
   dispose(): void;
 }

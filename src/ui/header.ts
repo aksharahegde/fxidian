@@ -1,11 +1,7 @@
 import { DropdownComponent } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { ModelOption } from '../chat/events';
-import { iconButton, mutedLine, type Part } from './dom';
-
-const logError = (err: unknown): void => {
-  console.error('fxidian:', err);
-};
+import { iconButton, logError, mutedLine, type Part } from './dom';
 
 export function mountHeader(parent: HTMLElement, port: ChatControllerPort, openHistory: () => void): Part {
   const root = parent.createDiv({ cls: 'fxidian-header' });

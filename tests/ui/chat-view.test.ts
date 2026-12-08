@@ -1,15 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceLeaf } from 'obsidian';
 import { WorkspaceLeaf as MockLeaf } from '../mocks/obsidian';
 import { ChatView, VIEW_TYPE } from '../../src/ui/chat-view';
 import { FakePort, textMessage } from './fake-port';
 
+const on = vi.fn<(name: string, fn: () => void) => object>(() => ({ ref: true }));
+const offref = vi.fn();
 beforeEach(() => {
   document.body.empty();
+  on.mockClear();
+  offref.mockClear();
 });
 const leaf = (): WorkspaceLeaf => {
   const l = new MockLeaf();
-  l.app = { workspace: { on: () => ({}), offref: () => undefined } };
+  l.app = { workspace: { on, offref } };
   return l as unknown as WorkspaceLeaf;
 };
 
@@ -72,5 +76,26 @@ describe('ChatView', () => {
     await view.onOpen();
     expect(port.events.count).toBe(first);
     expect(view.contentEl.querySelectorAll('.fxidian-header').length).toBe(1);
+  });
+  it('mounts banner under the header, then chip, empty state, messages, composer, live region', async () => {
+    const view = new ChatView(leaf(), new FakePort(), () => undefined, () => undefined);
+    await view.onOpen();
+    const order = [...view.contentEl.children].map((c) => c.className.split(' ')[0]);
+    expect(order).toEqual([
+      'fxidian-header',
+      'fxidian-banner',
+      'fxidian-chip',
+      'fxidian-empty',
+      'fxidian-messages-wrap',
+      'fxidian-composer',
+      'fxidian-live',
+    ]);
+  });
+  it('removes the css-change listener on close', async () => {
+    const view = new ChatView(leaf(), new FakePort(), () => undefined, () => undefined);
+    await view.onOpen();
+    expect(on).toHaveBeenCalledWith('css-change', expect.any(Function));
+    await view.onClose();
+    expect(offref).toHaveBeenCalledWith({ ref: true });
   });
 });

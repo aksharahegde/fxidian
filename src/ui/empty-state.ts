@@ -1,19 +1,18 @@
 import { Component } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
-import type { Part } from './dom';
+import { isBlocked, trackState, type ChatUiState, type StateTracker } from './chat-state';
+import { logError, noteName, type Part } from './dom';
 
 export interface Prefillable {
   prefill(text: string): void;
 }
 
-const basename = (path: string): string => (path.split('/').pop() ?? path).replace(/\.md$/, '');
-
 export class EmptyState extends Component implements Part {
   private readonly el: HTMLElement;
+  private readonly tracker: StateTracker;
   private readonly offs: (() => void)[] = [];
   private disposed = false;
   private count: number;
-  private path: string | null;
 
   constructor(
     parent: HTMLElement,
@@ -22,9 +21,10 @@ export class EmptyState extends Component implements Part {
   ) {
     super();
     this.el = parent.createDiv({ cls: 'fxidian-empty' });
-    const snap = port.snapshot();
-    this.count = snap.messages.length;
-    this.path = snap.context.path;
+    this.count = port.snapshot().messages.length;
+    this.tracker = trackState(port, () => {
+      this.render();
+    });
     this.render();
     this.offs.push(
       port.events.on('chat-loaded', (e) => {
@@ -35,16 +35,13 @@ export class EmptyState extends Component implements Part {
         this.count += 1;
         this.render();
       }),
-      port.events.on('context', (e) => {
-        this.path = e.context.path;
-        this.render();
-      }),
     );
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.tracker.dispose();
     for (const off of this.offs) off();
     this.offs.length = 0;
     this.el.remove();
@@ -58,23 +55,31 @@ export class EmptyState extends Component implements Part {
     this.el.empty();
     this.el.hidden = this.count > 0;
     if (this.count > 0) return;
-    const { path } = this;
-    if (path === null) {
-      this.el.createDiv({ cls: 'fxidian-empty-title', text: 'Ask anything, or open a note to chat about it.' });
+    const state = this.tracker.get();
+    const note = state.include ? state.path : null;
+    const title = this.el.createDiv({ cls: 'fxidian-empty-title' });
+    if (note === null) {
+      title.setText('Ask anything, or open a note to chat about it.');
     } else {
-      const title = this.el.createDiv({ cls: 'fxidian-empty-title' });
       title.createSpan({ text: 'Ask about ' });
-      title.createEl('em', { text: basename(path) });
+      title.createEl('em', { text: noteName(note) });
     }
+    this.renderButtons(state, note !== null);
+  }
+
+  private renderButtons(state: ChatUiState, hasNote: boolean): void {
+    const blocked = isBlocked(state);
     const buttons = this.el.createDiv({ cls: 'fxidian-empty-actions' });
-    if (path !== null) {
-      buttons.createEl('button', { text: 'Summarize' }).addEventListener('click', () => {
-        this.port.send('Summarize this note.').catch((err: unknown) => {
-          console.error('fxidian:', err);
-        });
+    if (hasNote) {
+      const summarize = buttons.createEl('button', { text: 'Summarize' });
+      summarize.disabled = blocked || state.status !== 'idle';
+      summarize.addEventListener('click', () => {
+        this.port.send('Summarize this note.').catch(logError);
       });
     }
-    buttons.createEl('button', { text: 'Brainstorm' }).addEventListener('click', () => {
+    const brainstorm = buttons.createEl('button', { text: 'Brainstorm' });
+    brainstorm.disabled = blocked;
+    brainstorm.addEventListener('click', () => {
       this.composer.prefill('Brainstorm ideas for a new note about ');
     });
   }

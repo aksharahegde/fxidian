@@ -2,7 +2,12 @@ import type { ChatControllerPort } from '../chat/port';
 import type { SelectionAttachment } from '../chat/events';
 import { iconButton, type Part } from './dom';
 
-const preview = (text: string): string => text.split('\n').slice(0, 2).join('\n');
+const MAX_PREVIEW = 300;
+
+function preview(text: string): string {
+  const head = text.split('\n').slice(0, 2).join('\n');
+  return head.length > MAX_PREVIEW ? head.slice(0, MAX_PREVIEW) + '…' : head;
+}
 
 export function mountAttachment(parent: HTMLElement, port: ChatControllerPort): Part {
   const root = parent.createDiv({ cls: 'fxidian-attachment' });

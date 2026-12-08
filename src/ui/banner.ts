@@ -1,11 +1,7 @@
 import { Component, Notice, setIcon, setTooltip } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { Banner } from '../chat/events';
-import type { Part } from './dom';
-
-const logError = (err: unknown): void => {
-  console.error('fxidian:', err);
-};
+import { logError, type Part } from './dom';
 
 export class BannerView extends Component implements Part {
   private readonly el: HTMLElement;
@@ -47,14 +43,23 @@ export class BannerView extends Component implements Part {
     if (banner.hint !== undefined) this.el.createDiv({ cls: 'fxidian-muted', text: banner.hint });
     if (banner.actions.length === 0) return;
     const actions = this.el.createDiv({ cls: 'fxidian-banner-actions' });
-    if (banner.actions.includes('retry')) {
-      actions.createEl('button', { text: 'Retry' }).addEventListener('click', () => {
-        this.port.refreshModels().catch(logError);
-      });
-    }
+    if (banner.actions.includes('retry')) this.renderRetry(actions);
     if (banner.actions.includes('open-settings')) {
       actions.createEl('button', { text: 'Open settings' }).addEventListener('click', this.openSettings);
     }
+  }
+
+  private renderRetry(actions: HTMLElement): void {
+    const retry = actions.createEl('button', { text: 'Retry' });
+    retry.addEventListener('click', () => {
+      retry.disabled = true;
+      this.port
+        .refreshModels()
+        .catch(logError)
+        .finally(() => {
+          retry.disabled = false;
+        });
+    });
   }
 
   private renderCode(code: string): void {
@@ -67,7 +72,10 @@ export class BannerView extends Component implements Part {
       navigator.clipboard
         .writeText(code)
         .then(() => new Notice('Copied'))
-        .catch(logError);
+        .catch((err: unknown) => {
+          logError(err);
+          new Notice("Couldn't copy to clipboard");
+        });
     });
   }
 }

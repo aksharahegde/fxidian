@@ -29,6 +29,7 @@ function mountTranscript(parent: HTMLElement, view: ChatView, port: ChatControll
 export class ChatView extends ItemView {
   hoverPopover: HoverPopover | null = null;
   private parts: Part[] = [];
+  private composer: Composer | null = null;
   private offStatus: (() => void) | null = null;
 
   constructor(
@@ -76,26 +77,31 @@ export class ChatView extends ItemView {
       return;
     }
     const header = mountHeader(root, this.port, this.openHistory);
-    const chip = mountContextChip(root, this.app, this.port);
     const banner = mountComponent(this, new BannerView(root, this.port, this.openSettings));
-    let composer: Composer | null = null;
+    const chip = mountContextChip(root, this.app, this.port);
     const emptyState = mountComponent(
       this,
       new EmptyState(root, this.port, {
         prefill: (text) => {
-          composer?.prefill(text);
+          this.composer?.prefill(text);
         },
       }),
     );
     const transcript = mountTranscript(root, this, this.port);
-    composer = new Composer(root, this.app, this.port);
+    const composer = new Composer(root, this.app, this.port);
+    this.composer = composer;
     const live = mountComponent(this, new LiveRegion(root, this.port));
-    this.parts = [header, chip, banner, emptyState, transcript, mountComponent(this, composer), live];
+    this.parts = [header, banner, chip, emptyState, transcript, mountComponent(this, composer), live];
+  }
+
+  override onResize(): void {
+    this.composer?.resize();
   }
 
   private disposeParts(): void {
     for (const part of this.parts) part.dispose();
     this.parts = [];
+    this.composer = null;
   }
 
   private teardown(): void {

@@ -1,6 +1,7 @@
 import { setIcon } from 'obsidian';
 import type { ToolPillState, ToolStatus } from '../chat/events';
 import type { ToolName } from '../tools/names';
+import { fileName } from './dom';
 
 const LABELS: Record<ToolName, string> = {
   get_active_note: 'Read active note',
@@ -22,7 +23,6 @@ const ICONS: Record<ToolStatus, string> = {
 const MAX_ERROR = 60;
 
 const isWrite = (name: ToolName): boolean => name === 'edit_note' || name === 'create_note';
-const basename = (path: string): string => path.split('/').pop() ?? path;
 
 function shortError(error: string | undefined): string {
   const line = (error ?? '').split('\n')[0]?.trim() ?? '';
@@ -56,7 +56,7 @@ function renderTarget(el: HTMLElement, t: ToolPillState): void {
   }
   el.createEl('a', {
     cls: 'internal-link',
-    text: basename(t.target),
+    text: fileName(t.target),
     title: t.target,
     attr: { 'data-href': t.target, href: '#' },
   });

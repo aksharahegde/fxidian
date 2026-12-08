@@ -1,9 +1,7 @@
 import { setIcon, setTooltip, type App } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import type { ContextState } from '../chat/events';
-import { iconButton, type Part } from './dom';
-
-const basename = (path: string): string => (path.split('/').pop() ?? path).replace(/\.md$/, '');
+import { iconButton, noteName, type Part } from './dom';
 
 export function mountContextChip(parent: HTMLElement, app: App, port: ChatControllerPort): Part {
   const root = parent.createDiv({ cls: 'fxidian-chip' });
@@ -21,7 +19,7 @@ export function mountContextChip(parent: HTMLElement, app: App, port: ChatContro
 
   const render = (): void => {
     const { path, include } = context;
-    name.setText(path === null ? 'No note' : basename(path));
+    name.setText(path === null ? 'No note' : noteName(path));
     name.disabled = path === null;
     setTooltip(name, path ?? 'No note');
     root.toggleClass('is-excluded', path !== null && !include);

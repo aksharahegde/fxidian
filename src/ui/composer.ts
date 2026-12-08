@@ -1,26 +1,19 @@
 import { Component, setIcon, setTooltip, type App } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
-import type { ChatStatus } from '../chat/events';
+import { isBlocked, trackState, type StateTracker } from './chat-state';
 import { mountAttachment } from './composer-attachment';
-import { composerPlaceholder } from './composer-text';
-import type { Part } from './dom';
-
-const MAX_HEIGHT_RATIO = 0.4;
-const logError = (err: unknown): void => {
-  console.error('fxidian:', err);
-};
+import { canTakeFocus, composerPlaceholder, fitHeight } from './composer-text';
+import { logError, type Part } from './dom';
 
 export class Composer extends Component implements Part {
   private readonly root: HTMLElement;
   private readonly input: HTMLTextAreaElement;
   private readonly sendButton: HTMLButtonElement;
   private readonly attachment: Part;
+  private readonly tracker: StateTracker;
   private readonly offs: (() => void)[] = [];
-  private status: ChatStatus;
-  private reason: string | null;
-  private selected: string | null;
-  private notePath: string | null;
-  private include: boolean;
+  private pending = false;
+  private accepted = false;
   private disposed = false;
 
   constructor(
@@ -29,9 +22,6 @@ export class Composer extends Component implements Part {
     private readonly port: ChatControllerPort,
   ) {
     super();
-    const snap = port.snapshot();
-    ({ status: this.status, reason: this.reason, selected: this.selected } = snap);
-    ({ path: this.notePath, include: this.include } = snap.context);
     this.root = parent.createDiv({ cls: 'fxidian-composer' });
     this.attachment = mountAttachment(this.root, port);
     const row = this.root.createDiv({ cls: 'fxidian-composer-row' });
@@ -44,8 +34,11 @@ export class Composer extends Component implements Part {
       this.resize();
     });
     this.sendButton.addEventListener('click', () => {
-      if (this.status === 'generating') this.port.stop();
+      if (this.tracker.get().status === 'generating') this.port.stop();
       else this.submit();
+    });
+    this.tracker = trackState(port, () => {
+      this.render();
     });
     const ref = app.workspace.on('css-change', () => {
       this.resize();
@@ -55,7 +48,8 @@ export class Composer extends Component implements Part {
     });
     this.subscribe();
     this.render();
-    this.focus();
+    this.resize();
+    this.focusIfFree();
   }
 
   focus(): void {
@@ -68,11 +62,16 @@ export class Composer extends Component implements Part {
     this.focus();
   }
 
+  resize(): void {
+    fitHeight(this.input, this.root.parentElement?.clientHeight ?? 0);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     for (const off of this.offs) off();
     this.offs.length = 0;
+    this.tracker.dispose();
     this.attachment.dispose();
     this.root.remove();
   }
@@ -84,38 +83,32 @@ export class Composer extends Component implements Part {
   private subscribe(): void {
     const ev = this.port.events;
     this.offs.push(
-      ev.on('status', (e) => {
-        this.status = e.status;
-        this.reason = e.reason ?? null;
-        this.render();
+      ev.on('status', () => {
+        this.pending = false;
       }),
-      ev.on('models', (e) => {
-        this.selected = e.selected;
-        this.render();
-      }),
-      ev.on('context', (e) => {
-        ({ path: this.notePath, include: this.include } = e.context);
-        this.render();
+      ev.on('message-added', (e) => {
+        if (e.message.role === 'user') this.accepted = true;
       }),
       ev.on('turn-ended', () => {
-        this.focus();
+        this.focusIfFree();
       }),
       ev.on('chat-loaded', (e) => {
-        if (e.messages.length === 0) this.focus();
+        if (e.messages.length === 0) this.focusIfFree();
       }),
     );
   }
 
-  private get blocked(): boolean {
-    return this.status === 'disabled' || this.selected === null;
+  private focusIfFree(): void {
+    if (canTakeFocus(this.root.parentElement)) this.focus();
   }
 
   private render(): void {
-    const generating = this.status === 'generating';
-    this.input.disabled = this.blocked;
-    this.input.placeholder = composerPlaceholder(this.blocked, this.reason, this.notePath, this.include);
+    const s = this.tracker.get();
+    const generating = s.status === 'generating';
+    this.input.disabled = isBlocked(s);
+    this.input.placeholder = composerPlaceholder(s);
     const label = generating ? 'Stop' : 'Send';
-    this.sendButton.disabled = this.blocked;
+    this.sendButton.disabled = !generating && isBlocked(s);
     this.sendButton.empty();
     setIcon(this.sendButton, generating ? 'square' : 'send');
     setTooltip(this.sendButton, label);
@@ -123,7 +116,8 @@ export class Composer extends Component implements Part {
   }
 
   private onKey(e: KeyboardEvent): void {
-    if (e.key === 'Escape' && this.status === 'generating') {
+    if (e.key === 'Escape' && this.tracker.get().status === 'generating') {
+      e.preventDefault();
       this.port.stop();
       return;
     }
@@ -133,17 +127,23 @@ export class Composer extends Component implements Part {
   }
 
   private submit(): void {
-    const text = this.input.value.trim();
-    if (text === '' || this.status !== 'idle' || this.blocked) return;
+    const s = this.tracker.get();
+    const raw = this.input.value;
+    const text = raw.trim();
+    if (text === '' || this.pending || s.status !== 'idle' || isBlocked(s)) return;
+    this.pending = true;
+    this.accepted = false;
     this.input.value = '';
     this.resize();
-    this.port.send(text).catch(logError);
-  }
-
-  private resize(): void {
-    this.input.style.height = 'auto';
-    const viewHeight = this.root.parentElement?.clientHeight ?? 0;
-    const cap = viewHeight > 0 ? viewHeight * MAX_HEIGHT_RATIO : Infinity;
-    this.input.style.height = String(Math.min(this.input.scrollHeight, cap)) + 'px';
+    this.port
+      .send(text)
+      .catch(logError)
+      .finally(() => {
+        this.pending = false;
+        if (this.accepted || this.disposed) return;
+        const current = this.input.value;
+        this.input.value = current === '' ? raw : raw + '\n' + current;
+        this.resize();
+      });
   }
 }

@@ -43,6 +43,29 @@ describe('banner', () => {
     expect(port.refreshModels).toHaveBeenCalledOnce();
     expect(byText('Open settings')).toBeUndefined();
   });
+  it('disables Retry until refreshModels settles', async () => {
+    let done: () => void = () => undefined;
+    const port = new FakePort({ banner: unreachableBanner('u') });
+    port.refreshModels.mockReturnValue(new Promise<void>((r) => (done = r)));
+    new BannerView(host, port, () => undefined);
+    const retry = byText('Retry');
+    retry.click();
+    expect(retry.disabled).toBe(true);
+    done();
+    await vi.waitFor(() => {
+      expect(retry.disabled).toBe(false);
+    });
+  });
+  it('shows a Notice when copying fails', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    new BannerView(host, new FakePort({ banner: corsBanner() }), () => undefined);
+    (el().querySelector('[aria-label="Copy"]') as HTMLButtonElement).click();
+    await vi.waitFor(() => {
+      expect(noticeLog).toEqual(["Couldn't copy to clipboard"]);
+    });
+    spy.mockRestore();
+  });
   it('Open settings calls the callback', () => {
     const open = vi.fn();
     new BannerView(host, new FakePort({ banner: unreachableBanner('u') }), open);

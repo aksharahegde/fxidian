@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmptyState } from '../../src/ui/empty-state';
 import { FakePort, textMessage } from './fake-port';
 
+const models = [{ id: 'a', label: 'a', supportsTools: true }];
 let host: HTMLElement;
 const prefill = vi.fn();
 beforeEach(() => {
@@ -27,7 +28,7 @@ describe('empty state', () => {
     expect(el().hidden).toBe(true);
   });
   it('with a note shows its name, Summarize and Brainstorm', () => {
-    const port = new FakePort({ context: { path: 'Projects/plan.md', include: true } });
+    const port = new FakePort({ context: { path: 'Projects/plan.md', include: true }, models, selected: 'a' });
     new EmptyState(host, port, { prefill });
     expect(el().textContent).toContain('Ask about plan');
     expect(labels()).toEqual(['Summarize', 'Brainstorm']);
@@ -40,6 +41,27 @@ describe('empty state', () => {
     new EmptyState(host, new FakePort(), { prefill });
     expect(el().textContent).toContain('Ask anything, or open a note to chat about it.');
     expect(labels()).toEqual(['Brainstorm']);
+  });
+  it('treats an excluded note as no note', () => {
+    const port = new FakePort({ context: { path: 'a.md', include: false } });
+    new EmptyState(host, port, { prefill });
+    expect(el().textContent).toContain('Ask anything, or open a note to chat about it.');
+    expect(labels()).toEqual(['Brainstorm']);
+    port.events.emit({ type: 'context', context: { path: 'a.md', include: true } });
+    expect(labels()).toEqual(['Summarize', 'Brainstorm']);
+  });
+  it('disables buttons when blocked and Summarize while generating', () => {
+    const port = new FakePort({ context: { path: 'a.md', include: true }, models, selected: 'a' });
+    new EmptyState(host, port, { prefill });
+    const disabled = (): boolean[] => [...el().querySelectorAll('button')].map((b) => b.disabled);
+    expect(disabled()).toEqual([false, false]);
+    port.events.emit({ type: 'status', status: 'generating' });
+    expect(disabled()).toEqual([true, false]);
+    port.events.emit({ type: 'status', status: 'disabled', reason: 'down' });
+    expect(disabled()).toEqual([true, true]);
+    port.events.emit({ type: 'status', status: 'idle' });
+    port.events.emit({ type: 'models', models: [], selected: null });
+    expect(disabled()).toEqual([true, true]);
   });
   it('updates on context events and removes listeners on dispose', () => {
     const port = new FakePort();

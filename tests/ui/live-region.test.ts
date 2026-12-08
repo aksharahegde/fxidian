@@ -1,26 +1,48 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LiveRegion } from '../../src/ui/live-region';
 import { FakePort } from './fake-port';
 
 let host: HTMLElement;
 beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('requestAnimationFrame', (fn: () => void) => setTimeout(fn, 0));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    clearTimeout(id);
+  });
   document.body.empty();
   host = document.body.createDiv();
 });
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+const region = (): HTMLElement => host.querySelector('.fxidian-live') as HTMLElement;
 
 describe('live region', () => {
   it('is a polite status region updated by announce events', () => {
     const port = new FakePort();
     new LiveRegion(host, port);
-    const el = host.querySelector('.fxidian-live') as HTMLElement;
-    expect([el.getAttribute('role'), el.getAttribute('aria-live')]).toEqual(['status', 'polite']);
+    expect([region().getAttribute('role'), region().getAttribute('aria-live')]).toEqual(['status', 'polite']);
     port.events.emit({ type: 'announce', text: 'Assistant replied' });
-    expect(el.textContent).toBe('Assistant replied');
+    vi.runAllTimers();
+    expect(region().textContent).toBe('Assistant replied');
   });
-  it('dispose removes the listener and element', () => {
+  it('re-announces identical text by clearing first', () => {
     const port = new FakePort();
-    const region = new LiveRegion(host, port);
-    region.dispose();
+    new LiveRegion(host, port);
+    port.events.emit({ type: 'announce', text: 'Stopped' });
+    vi.runAllTimers();
+    port.events.emit({ type: 'announce', text: 'Stopped' });
+    expect(region().textContent).toBe('');
+    vi.runAllTimers();
+    expect(region().textContent).toBe('Stopped');
+  });
+  it('dispose removes the listener, pending frame and element', () => {
+    const port = new FakePort();
+    const live = new LiveRegion(host, port);
+    port.events.emit({ type: 'announce', text: 'x' });
+    live.dispose();
+    vi.runAllTimers();
     expect(port.events.count).toBe(0);
     expect(host.querySelector('.fxidian-live')).toBeNull();
   });

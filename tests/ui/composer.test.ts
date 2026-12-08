@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { Composer } from '../../src/ui/composer';
-import { FakePort } from './fake-port';
+import { FakePort, textMessage } from './fake-port';
 
-const on = vi.fn(() => ({}));
+const ref = {};
+const on = vi.fn<(name: string, fn: () => void) => object>(() => ref);
 const offref = vi.fn();
 const app = { workspace: { on, offref } } as unknown as App;
 const models = [{ id: 'a', label: 'a', supportsTools: true }];
 let host: HTMLElement;
 beforeEach(() => {
+  on.mockClear();
+  offref.mockClear();
   document.body.empty();
   host = document.body.createDiv();
 });
@@ -28,7 +31,7 @@ describe('composer', () => {
     expect(port.send).toHaveBeenCalledExactlyOnceWith('hello');
     expect(input().value).toBe('');
   });
-  it('Shift+Enter, IME Enter, empty input and double Enter do not send twice', () => {
+  it('Shift+Enter, IME Enter and empty input do not send', () => {
     const port = ready();
     new Composer(host, app, port);
     input().value = 'x';
@@ -38,10 +41,57 @@ describe('composer', () => {
     input().value = '   ';
     key({ key: 'Enter' });
     expect(port.send).not.toHaveBeenCalled();
-    input().value = 'go';
+  });
+  it('a second Enter with new text while the first send is pending keeps the new text', () => {
+    const port = ready();
+    port.send.mockReturnValue(new Promise<void>(() => undefined));
+    new Composer(host, app, port);
+    input().value = 'first';
     key({ key: 'Enter' });
+    input().value = 'second';
     key({ key: 'Enter' });
-    expect(port.send).toHaveBeenCalledTimes(1);
+    send().click();
+    expect(port.send).toHaveBeenCalledExactlyOnceWith('first');
+    expect(input().value).toBe('second');
+  });
+  it('restores the text when send resolves without the message being accepted', async () => {
+    const port = ready();
+    new Composer(host, app, port);
+    input().value = 'lost';
+    key({ key: 'Enter' });
+    expect(input().value).toBe('');
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(input().value).toBe('lost');
+  });
+  it('restores and logs when send rejects, and keeps text typed meanwhile', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const port = ready();
+    port.send.mockRejectedValueOnce(new Error('boom'));
+    new Composer(host, app, port);
+    input().value = 'lost';
+    key({ key: 'Enter' });
+    input().value = 'typed';
+    await vi.waitFor(() => {
+      expect(input().value).toBe('lost\ntyped');
+    });
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+  it('does not restore once the user message was added', async () => {
+    const port = ready();
+    port.send.mockImplementation(() => {
+      port.events.emit({ type: 'message-added', message: textMessage('u1', 'user', 'kept') });
+      return Promise.resolve();
+    });
+    new Composer(host, app, port);
+    input().value = 'kept';
+    key({ key: 'Enter' });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(input().value).toBe('');
   });
   it('does not send while generating', () => {
     const port = ready({ status: 'generating' });
@@ -58,7 +108,9 @@ describe('composer', () => {
     expect(port.stop).not.toHaveBeenCalled();
     port.events.emit({ type: 'status', status: 'generating' });
     expect([send().dataset.icon, send().getAttribute('aria-label')]).toEqual(['square', 'Stop']);
-    key({ key: 'Escape' });
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    input().dispatchEvent(esc);
+    expect(esc.defaultPrevented).toBe(true);
     send().click();
     expect(port.stop).toHaveBeenCalledTimes(2);
     port.events.emit({ type: 'status', status: 'idle' });
@@ -71,6 +123,22 @@ describe('composer', () => {
     expect(input().disabled).toBe(true);
     expect(input().placeholder).toBe('Ollama is down');
     expect(send().disabled).toBe(true);
+  });
+  it('disabled without a reason and no model use separate placeholders', () => {
+    const port = ready();
+    new Composer(host, app, port);
+    port.events.emit({ type: 'status', status: 'disabled' });
+    expect(input().placeholder).toBe('Message fxidian…');
+    port.events.emit({ type: 'status', status: 'idle' });
+    port.events.emit({ type: 'models', models: [], selected: null });
+    expect(input().disabled).toBe(true);
+    expect(input().placeholder).toBe('No model selected');
+  });
+  it('keeps Stop enabled while generating even if the model disappears', () => {
+    const port = ready({ status: 'generating' });
+    new Composer(host, app, port);
+    port.events.emit({ type: 'models', models: [], selected: null });
+    expect(send().disabled).toBe(false);
   });
   it('placeholder follows the note and include state', () => {
     const port = ready({ context: { path: 'Projects/plan.md', include: true } });
@@ -90,6 +158,11 @@ describe('composer', () => {
     port.events.emit({ type: 'selection', selection: null });
     expect(box.hidden).toBe(true);
   });
+  it('caps a long selection preview', () => {
+    const port = ready({ selection: { notePath: 'a.md', text: 'x'.repeat(1000) } });
+    new Composer(host, app, port);
+    expect(host.querySelector('.fxidian-attachment-text')?.textContent).toBe('x'.repeat(300) + '…');
+  });
   it('focuses on open, turn end and empty chat load; prefill sets and focuses', () => {
     const port = ready();
     const composer = new Composer(host, app, port);
@@ -105,14 +178,32 @@ describe('composer', () => {
     expect(input().value).toBe('Brainstorm ');
     expect(document.activeElement).toBe(input());
   });
-  it('re-measures on css-change and removes listeners on dispose', () => {
+  it('does not steal focus from elsewhere on turn end or empty load', () => {
+    const port = ready();
+    const other = document.body.createEl('input');
+    new Composer(host, app, port);
+    other.focus();
+    port.events.emit({ type: 'turn-ended', messageId: 'm', outcome: 'complete' });
+    port.events.emit({ type: 'chat-loaded', messages: [] });
+    expect(document.activeElement).toBe(other);
+  });
+  it('auto-grows to scrollHeight under the cap and to 40% of the view height over it', () => {
+    new Composer(host, app, ready());
+    const grow = on.mock.calls[0]?.[1] as () => void;
+    Object.defineProperty(host, 'clientHeight', { configurable: true, value: 500 });
+    Object.defineProperty(input(), 'scrollHeight', { configurable: true, value: 120 });
+    grow();
+    expect(input().style.height).toBe('120px');
+    Object.defineProperty(input(), 'scrollHeight', { configurable: true, value: 900 });
+    grow();
+    expect(input().style.height).toBe('200px');
+  });
+  it('removes the css-change ref and listeners on dispose', () => {
     const port = ready();
     const composer = new Composer(host, app, port);
-    const before = port.events.count;
     expect(on).toHaveBeenCalledWith('css-change', expect.any(Function));
     composer.dispose();
-    expect(offref).toHaveBeenCalled();
-    expect(port.events.count).toBeLessThan(before);
+    expect(offref).toHaveBeenCalledWith(ref);
     expect(port.events.count).toBe(0);
   });
 });
