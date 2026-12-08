@@ -54,6 +54,18 @@ describe('composer', () => {
     expect(port.send).toHaveBeenCalledExactlyOnceWith('first');
     expect(input().value).toBe('second');
   });
+  it('status events do not clear the pending guard', () => {
+    const port = ready();
+    port.send.mockReturnValue(new Promise<void>(() => undefined));
+    new Composer(host, app, port);
+    input().value = 'first';
+    key({ key: 'Enter' });
+    port.events.emit({ type: 'status', status: 'idle' });
+    input().value = 'second';
+    key({ key: 'Enter' });
+    expect(port.send).toHaveBeenCalledExactlyOnceWith('first');
+    expect(input().value).toBe('second');
+  });
   it('restores the text when send resolves without the message being accepted', async () => {
     const port = ready();
     new Composer(host, app, port);
@@ -163,10 +175,17 @@ describe('composer', () => {
     new Composer(host, app, port);
     expect(host.querySelector('.fxidian-attachment-text')?.textContent).toBe('x'.repeat(300) + '…');
   });
-  it('focuses on open, turn end and empty chat load; prefill sets and focuses', () => {
+  it('does not focus on construction; focus() and prefill do', () => {
+    const outside = document.body.createEl('input');
+    outside.focus();
+    const composer = new Composer(host, app, ready());
+    expect(document.activeElement).toBe(outside);
+    composer.focus();
+    expect(document.activeElement).toBe(input());
+  });
+  it('focuses on turn end and empty chat load when focus is free; prefill sets and focuses', () => {
     const port = ready();
     const composer = new Composer(host, app, port);
-    expect(document.activeElement).toBe(input());
     input().blur();
     port.events.emit({ type: 'turn-ended', messageId: 'm', outcome: 'complete' });
     expect(document.activeElement).toBe(input());

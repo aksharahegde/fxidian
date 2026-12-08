@@ -2,8 +2,8 @@ import { Component, setIcon, setTooltip, type App } from 'obsidian';
 import type { ChatControllerPort } from '../chat/port';
 import { isBlocked, trackState, type StateTracker } from './chat-state';
 import { mountAttachment } from './composer-attachment';
-import { canTakeFocus, composerPlaceholder, fitHeight } from './composer-text';
-import { logError, type Part } from './dom';
+import { composerPlaceholder } from './composer-text';
+import { canTakeFocus, fitHeight, logError, type Part } from './dom';
 
 export class Composer extends Component implements Part {
   private readonly root: HTMLElement;
@@ -49,7 +49,6 @@ export class Composer extends Component implements Part {
     this.subscribe();
     this.render();
     this.resize();
-    this.focusIfFree();
   }
 
   focus(): void {
@@ -83,9 +82,6 @@ export class Composer extends Component implements Part {
   private subscribe(): void {
     const ev = this.port.events;
     this.offs.push(
-      ev.on('status', () => {
-        this.pending = false;
-      }),
       ev.on('message-added', (e) => {
         if (e.message.role === 'user') this.accepted = true;
       }),
@@ -140,7 +136,7 @@ export class Composer extends Component implements Part {
       .catch(logError)
       .finally(() => {
         this.pending = false;
-        if (this.accepted || this.disposed) return;
+        if (this.accepted || this.disposed) return; // text of an unaccepted send is dropped when disposed
         const current = this.input.value;
         this.input.value = current === '' ? raw : raw + '\n' + current;
         this.resize();

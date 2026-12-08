@@ -60,7 +60,12 @@ export class ChatView extends ItemView {
     this.offStatus = this.port.events.on('status', (e) => {
       if (e.status === 'disabled' && e.reason === 'jspi') this.build(true);
     });
+    if (this.app.workspace.getActiveViewOfType(ChatView) === this) this.focusComposer();
     return Promise.resolve();
+  }
+
+  focusComposer(): void {
+    this.composer?.focus();
   }
 
   override onClose(): Promise<void> {

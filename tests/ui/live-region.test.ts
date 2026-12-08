@@ -40,9 +40,11 @@ describe('live region', () => {
   it('dispose removes the listener, pending frame and element', () => {
     const port = new FakePort();
     const live = new LiveRegion(host, port);
+    const el = region();
     port.events.emit({ type: 'announce', text: 'x' });
     live.dispose();
     vi.runAllTimers();
+    expect(el.textContent).toBe('');
     expect(port.events.count).toBe(0);
     expect(host.querySelector('.fxidian-live')).toBeNull();
   });

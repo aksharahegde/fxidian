@@ -33,3 +33,16 @@ export function mountComponent(owner: Component, child: Component & Part): Part 
     },
   };
 }
+
+const MAX_HEIGHT_RATIO = 0.4;
+
+export function fitHeight(input: HTMLTextAreaElement, viewHeight: number): void {
+  input.style.height = 'auto';
+  const cap = viewHeight > 0 ? viewHeight * MAX_HEIGHT_RATIO : Infinity;
+  input.style.height = String(Math.min(input.scrollHeight, cap)) + 'px';
+}
+
+export function canTakeFocus(view: HTMLElement | null): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || view?.contains(active) === true;
+}

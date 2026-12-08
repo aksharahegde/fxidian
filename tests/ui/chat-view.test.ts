@@ -6,14 +6,17 @@ import { FakePort, textMessage } from './fake-port';
 
 const on = vi.fn<(name: string, fn: () => void) => object>(() => ({ ref: true }));
 const offref = vi.fn();
+const getActiveViewOfType = vi.fn<() => unknown>(() => null);
 beforeEach(() => {
   document.body.empty();
   on.mockClear();
   offref.mockClear();
+  getActiveViewOfType.mockReset();
+  getActiveViewOfType.mockReturnValue(null);
 });
 const leaf = (): WorkspaceLeaf => {
   const l = new MockLeaf();
-  l.app = { workspace: { on, offref } };
+  l.app = { workspace: { on, offref, getActiveViewOfType } };
   return l as unknown as WorkspaceLeaf;
 };
 
@@ -97,5 +100,35 @@ describe('ChatView', () => {
     expect(on).toHaveBeenCalledWith('css-change', expect.any(Function));
     await view.onClose();
     expect(offref).toHaveBeenCalledWith({ ref: true });
+  });
+  it('focuses the composer on open only when the view is the active one', async () => {
+    const outside = document.body.createEl('input');
+    outside.focus();
+    const inactive = new ChatView(leaf(), new FakePort({ models: [{ id: 'a', label: 'a', supportsTools: true }], selected: 'a' }), () => undefined, () => undefined);
+    document.body.appendChild(inactive.contentEl);
+    await inactive.onOpen();
+    expect(document.activeElement).toBe(outside);
+    const active = new ChatView(leaf(), new FakePort({ models: [{ id: 'a', label: 'a', supportsTools: true }], selected: 'a' }), () => undefined, () => undefined);
+    document.body.appendChild(active.contentEl);
+    getActiveViewOfType.mockReturnValue(active);
+    await active.onOpen();
+    expect(document.activeElement).toBe(active.contentEl.querySelector('textarea'));
+  });
+  it('focusComposer focuses the composer explicitly', async () => {
+    const outside = document.body.createEl('input');
+    const view = new ChatView(leaf(), new FakePort({ models: [{ id: 'a', label: 'a', supportsTools: true }], selected: 'a' }), () => undefined, () => undefined);
+    document.body.appendChild(view.contentEl);
+    await view.onOpen();
+    outside.focus();
+    view.focusComposer();
+    expect(document.activeElement).toBe(view.contentEl.querySelector('textarea'));
+  });
+  it('onResize re-measures the composer', async () => {
+    const view = new ChatView(leaf(), new FakePort(), () => undefined, () => undefined);
+    await view.onOpen();
+    const area = view.contentEl.querySelector('textarea') as HTMLTextAreaElement;
+    Object.defineProperty(area, 'scrollHeight', { configurable: true, value: 64 });
+    view.onResize();
+    expect(area.style.height).toBe('64px');
   });
 });
