@@ -10,7 +10,7 @@ import { BRAINSTORM_PREFILL } from './ui/empty-state';
 
 export interface CommandDeps {
   app: App;
-  controller: Pick<ChatController, 'newChat' | 'loadChat' | 'attachSelection' | 'chatId'>;
+  controller: Pick<ChatController, 'newChat' | 'loadChat' | 'attachSelection' | 'chatId' | 'snapshot'>;
   store: ChatStore;
   data: Pick<PluginData, 'settings'>;
 }
@@ -18,6 +18,14 @@ export interface CommandDeps {
 const run = (task: Promise<unknown>): void => {
   task.catch(logError);
 };
+
+function whenIdle(controller: CommandDeps['controller'], task: () => Promise<unknown>): void {
+  if (controller.snapshot().status === 'generating') {
+    new Notice('Stop the current reply first.');
+    return;
+  }
+  run(task());
+}
 
 export async function openChatFile(app: App, path: string): Promise<void> {
   const file = app.vault.getFileByPath(path);
@@ -33,7 +41,7 @@ export function openHistoryModal(deps: CommandDeps): void {
   new HistoryModal(
     app,
     store,
-    (id) => { run(activateView(app).then(() => controller.loadChat(id))); },
+    (id) => { whenIdle(controller, () => activateView(app).then(() => controller.loadChat(id))); },
     (path) => { run(openChatFile(app, path)); },
     (id) => { if (controller.chatId === id) run(controller.newChat()); },
   ).open();
@@ -74,7 +82,7 @@ export function registerCommands(plugin: Plugin, deps: CommandDeps): void {
   plugin.addCommand({
     id: 'new-chat',
     name: 'New chat',
-    callback: () => { run(activateView(app).then(() => controller.newChat())); },
+    callback: () => { whenIdle(controller, () => activateView(app).then(() => controller.newChat())); },
   });
   plugin.addCommand({
     id: 'ask-about-selection',
