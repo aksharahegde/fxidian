@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Pre-code. The repo holds only `docs/PLAN.md`, the source of truth for scope, architecture, and phases. Read it before starting any phase. `docs/*.pdf` (the original Gemini transcript) is gitignored and contains libfx API calls that do not exist; PLAN.md section 1 lists the corrections.
+Phases 1 to 6 built (foundation plus chat UI plan, all automated gates green); next: manual Obsidian checklist (PLAN section 7), then phase 7 release. `docs/PLAN.md` is the source of truth for scope, architecture, and phases; read it before starting any phase. `docs/*.pdf` (the original Gemini transcript) is gitignored and contains libfx API calls that do not exist; PLAN.md section 1 lists the corrections.
 
 ## Project
 
@@ -14,11 +14,15 @@ Out of scope: history sync, encryption, multiple providers, terminal (`fx-term.w
 
 ## Commands
 
-None exist yet. Phase 1 sets up TS strict, esbuild, eslint, vitest. Exit criterion: `npm run build` emits `main.js`, `manifest.json`, `styles.css`, `fx-core.wasm` (esbuild copies `node_modules/libfx/fx-core.wasm`). Update this section with real commands once `package.json` exists.
+- `npm run build`: `tsc --noEmit` then esbuild production bundle; emits `main.js` with `node_modules/libfx/fx-core.wasm` embedded (no separate wasm file; BRAT and the installer only fetch `main.js`, `manifest.json`, `styles.css`).
+- `npm run dev`: esbuild watch.
+- `npm run typecheck`: `tsc --noEmit`.
+- `npm run lint`: `eslint .`.
+- `npm test`: `vitest run`.
 
 ## Architecture rules (non-obvious, from PLAN.md)
 
-- **libfx isolation**: libfx is pre-1.0. Pin `"libfx": "0.0.18"` exactly (no caret). Only `src/backend/libfx-backend.ts` imports libfx; everything else talks to the `ChatBackend` interface in `src/backend/types.ts`.
+- **libfx isolation**: libfx is pre-1.0. Pin `"libfx": "0.0.18"` exactly (no caret). Only `src/backend/libfx-backend.ts` and `src/backend/engine-options.ts` import libfx; everything else talks to the `ChatBackend` interface in `src/backend/types.ts`.
 - **libfx API reality** (0.0.18): `engine.prompt(input, { signal })` returns a turn, iterate with `for await`; events are `text_delta | reasoning_delta | user_message | tool_start | tool_end`; `turn.cancel()`, `turn.result`. No `setModel`/`reset`: switch model = `checkpoint()` then `close()` then `createFxEngine({ model, checkpoint })`. Tools are `FxHostTool` with `inputSchema` and `execute(input, context)`. Prompt text goes in `instructions` (max 64 KiB). One prompt at a time per engine.
 - **Tool pills keyed by call id**, not tool name (parallel calls of the same tool).
 - **Data flow**: composer -> ChatController.send -> backend.send(signal) -> ChatEvent stream -> message-list / tool-pills. Write tools call `approver.confirm(diff)` before `vault.process()`.

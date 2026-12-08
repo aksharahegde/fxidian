@@ -1,2 +1,6 @@
 .DS_Store
 docs/*.pdf
+node_modules/
+main.js
+fx-core.wasm
+coverage/
