@@ -1,8 +1,8 @@
 import { requestUrl } from 'obsidian';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { OllamaCorsError, OllamaResponseError, OllamaUnreachableError } from './errors';
 import { contextFromModelInfo, fromTagEntry, toModelInfo, type ModelInfo } from './models';
-import { ShowResponseSchema, TagsResponseSchema } from './schemas';
+import { PsResponseSchema, ShowResponseSchema, TagsResponseSchema } from './schemas';
 
 export class OllamaClient {
   constructor(
@@ -38,6 +38,22 @@ export class OllamaClient {
     return resolved
       .filter((m): m is ModelInfo => m !== null)
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** Context size of the running model, which Ollama picks by itself; loads the model first when it is not running. */
+  async loadedContext(model: string): Promise<number | null> {
+    if (model === '') return null;
+    const running = async () => (await this.call('/api/ps', 'GET', PsResponseSchema)).models.find((m) => m.name === model);
+    try {
+      let entry = await running();
+      if (!entry) {
+        await this.call('/api/generate', 'POST', z.unknown(), { model, stream: false });
+        entry = await running();
+      }
+      return entry?.context_length || null;
+    } catch {
+      return null; // The turn itself reports connection and load errors.
+    }
   }
 
   private async call<T extends z.ZodType>(

@@ -54,6 +54,7 @@ export class FakePort implements ChatControllerPort {
   setIncludeNote = vi.fn();
   attachSelection = vi.fn();
   refreshModels = vi.fn(() => Promise.resolve());
+  preload = vi.fn();
 
   constructor(over: Partial<ChatSnapshot> = {}) {
     this.snap = makeSnapshot(over);

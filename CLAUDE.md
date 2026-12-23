@@ -29,7 +29,7 @@ Out of scope: history sync, encryption, multiple providers, terminal (`fx-term.w
 - **Vault tools** (keep to 5): `get_active_note`, `read_note`, `search_notes`, `edit_note` (find/replace edits, fail on missing or ambiguous match), `create_note` (refuses existing files). Writes go through a diff modal unless auto-apply is on (off by default).
 - **Path guard** (`tools/paths.ts`): reject absolute paths, `..`, `.obsidian/`, the chat folder, non-`.md`. Chat folder is excluded from search and write-protected.
 - **Active file drift**: capture the active file path at send time; tools default to it.
-- **Network**: streaming uses `fetch` (passed to libfx as custom `fetch`), requiring `OLLAMA_ORIGINS=app://obsidian.md`; detect CORS failure and show a Notice with that env var. `requestUrl` only for non-streaming metadata (`/api/tags`, `/api/show`). Validate Ollama responses with zod.
+- **Network**: streaming uses `fetch` (passed to libfx as custom `fetch`), requiring `OLLAMA_ORIGINS=app://obsidian.md`; detect CORS failure and show a Notice with that env var. `requestUrl` only for non-streaming metadata (`/api/tags`, `/api/show`, `/api/ps`) and loading a model (`/api/generate` without a prompt). Validate Ollama responses with zod.
 - **JSPI**: if `supportsJspi()` is false, show a Notice and stay disabled. No fallback backend.
 
 ## Chat history

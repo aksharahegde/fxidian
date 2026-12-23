@@ -14,4 +14,5 @@ export interface ChatControllerPort {
   setIncludeNote(include: boolean): void;
   attachSelection(sel: SelectionAttachment | null): void;
   refreshModels(): Promise<void>;
+  preload(): void;
 }

@@ -1,6 +1,6 @@
 import { createFxEngine, type FxEngine } from 'libfx';
 import type { StoredMessage } from '../history/types';
-import { buildEngineOptions, contextWindow, renderSeed, type BackendDeps, type OptionsState } from './engine-options';
+import { buildEngineOptions, contextWindow, type BackendDeps, type OptionsState } from './engine-options';
 import { mapTurnEvent } from './event-map';
 import { TransportWatch } from './transport-watch';
 import type { ChatBackend, ChatEvent, PromptContext, SessionSeed } from './types';
@@ -10,6 +10,7 @@ export type { BackendDeps } from './engine-options';
 
 export class LibfxBackend implements ChatBackend {
   private engine: FxEngine | null = null;
+  private engineWindow = 0;
   private readonly state: OptionsState;
   private running: AbortController | null = null;
   private readonly transport = new TransportWatch();
@@ -17,11 +18,12 @@ export class LibfxBackend implements ChatBackend {
   private pendingCheckpoint: Uint8Array | null = null;
 
   constructor(private readonly deps: BackendDeps) {
-    this.state = { model: deps.settings().defaultModel, sessionId: crypto.randomUUID(), transcript: null };
+    this.state = { model: deps.settings().defaultModel, sessionId: crypto.randomUUID(), loadedContext: null, seed: null };
   }
 
   private async create(checkpoint?: Uint8Array): Promise<FxEngine> {
     this.staleCheckpoint = false;
+    this.engineWindow = contextWindow(this.deps, this.state);
     const create = this.deps.createEngine ?? createFxEngine;
     const onTransportError = (m: string): void => {
       this.transport.note(m);
@@ -32,7 +34,18 @@ export class LibfxBackend implements ChatBackend {
     return create(buildEngineOptions(this.deps, this.state, { onTransportError, onStaleCheckpoint }, checkpoint));
   }
 
+  private async syncContext(): Promise<void> {
+    const { model } = this.state;
+    const loaded = (await this.deps.loadedContext?.(model)) ?? null;
+    if (loaded !== null && model === this.state.model) this.state.loadedContext = loaded;
+  }
+
   private async ensureEngine(): Promise<FxEngine> {
+    if (this.engine && this.engineWindow !== contextWindow(this.deps, this.state)) {
+      this.pendingCheckpoint = await this.engine.checkpoint();
+      await this.engine.close();
+      this.engine = null;
+    }
     if (!this.engine) {
       this.engine = await this.create(this.pendingCheckpoint ?? undefined);
       this.pendingCheckpoint = null;
@@ -54,8 +67,16 @@ export class LibfxBackend implements ChatBackend {
         yield { type: 'done', stopReason: 'cancelled' };
         return;
       }
+      const aborted = new Promise<void>((resolve) => {
+        controller.signal.addEventListener('abort', () => { resolve(); }, { once: true });
+      });
+      await Promise.race([this.syncContext(), aborted]);
+      if (controller.signal.aborted) {
+        yield { type: 'done', stopReason: 'cancelled' };
+        return;
+      }
       const engine = await this.ensureEngine();
-      const prompt = await this.deps.resolvePrompt(text, ctx, contextWindow(this.deps, this.state.model));
+      const prompt = await this.deps.resolvePrompt(text, ctx, contextWindow(this.deps, this.state));
       const turn = engine.prompt(prompt, { signal: controller.signal });
       for await (const ev of turn) {
         const mapped = mapTurnEvent(ev);
@@ -80,6 +101,8 @@ export class LibfxBackend implements ChatBackend {
   async setModel(id: string): Promise<void> {
     if (this.running) throw new Error('busy');
     this.deps.onSessionReset?.();
+    const previousContext = this.state.loadedContext;
+    this.state.loadedContext = null;
     if (!this.engine) {
       this.state.model = id;
       return;
@@ -93,6 +116,7 @@ export class LibfxBackend implements ChatBackend {
       this.engine = await this.create(bytes);
     } catch (e) {
       this.state.model = previous;
+      this.state.loadedContext = previousContext;
       try {
         this.engine = await this.create(bytes);
       } catch {
@@ -107,16 +131,14 @@ export class LibfxBackend implements ChatBackend {
     this.deps.onSessionReset?.();
     this.pendingCheckpoint = null;
     this.state.sessionId = sessionId;
-    this.state.transcript = null;
+    this.state.seed = null;
     if (seed?.kind === 'checkpoint') {
       await this.restore(seed.bytes, seed.fallback);
       return;
     }
-    if (seed) this.state.transcript = this.render(seed.messages);
+    if (seed) this.state.seed = seed.messages;
     this.engine = await this.create();
   }
-
-  private render = (messages: StoredMessage[]): string => renderSeed(this.deps, this.state.model, messages);
 
   private async restore(bytes: Uint8Array, fallback: StoredMessage[]): Promise<void> {
     try {
@@ -129,7 +151,7 @@ export class LibfxBackend implements ChatBackend {
     } catch {
       // Any checkpoint failure falls back to the transcript seed below.
     }
-    this.state.transcript = this.render(fallback);
+    this.state.seed = fallback;
     this.engine = await this.create();
   }
 

@@ -2,7 +2,9 @@ import type { Plugin, TFile, WorkspaceLeaf } from 'obsidian';
 import type { ChatController } from './chat/controller';
 import type { VaultChatStore } from './history/store';
 import type { PluginData } from './plugin-data';
+import { chatViewOf } from './plugin-view';
 import { eligibleNotePath } from './ui/active-note';
+import { VIEW_TYPE } from './ui/chat-view';
 
 interface StartupDeps {
   plugin: Plugin;
@@ -54,6 +56,10 @@ export function wireStartup({ plugin, data, controller, store }: StartupDeps): v
     controller
       .refreshModels()
       .then(() => controller.resumeLast())
+      .then(() => {
+        // A view restored at launch opened before any model was selected. Wait for the resumed chat to pick its model.
+        if (workspace.getLeavesOfType(VIEW_TYPE).some((leaf) => chatViewOf(leaf) !== null)) controller.preload();
+      })
       .catch(report('startup'));
   });
 }

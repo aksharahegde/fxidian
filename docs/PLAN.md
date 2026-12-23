@@ -153,7 +153,7 @@ Rewrote the intro to two sentences...
 - **History**: chat file renamed/moved -> resolve by frontmatter `id` via `metadataCache`, not path. Chat file deleted while open -> next autosave recreates it. Two Obsidian windows -> last write wins (acceptable, documented).
 - **Active file drift**: capture active file path at send time; tools default to that path, not whatever is active when the tool runs.
 - **Concurrency**: one turn at a time; Stop -> `AbortController.abort()` -> `turn.cancel()`. Model switch/New disabled while generating.
-- **Large notes**: trim the note to 40% of the effective context window (`numCtx` or min(model context, 8192)); the resume transcript gets another 40%, so note plus history stay under 80%. Re-attach the active note only when its path or content changed since the last turn; tell model to use `read_note` for more.
+- **Large notes**: trim the note to 40% of the effective context window (`numCtx` or min(model context, 8192), never more than the `context_length` Ollama reports in `/api/ps` for the loaded model); the resume transcript gets another 40%, so note plus history stay under 80%. Attach the active note once, then send only a diff when it was edited (whole note again if the diff is not clearly smaller, the path changed, or libfx compacted it out of the outgoing request); tell model to use `read_note` for more.
 - **Small models**: tool-calling flaky on <7B. Show capability warning; keep tool count small (5).
 - **Unload**: abort turn, `engine.close()`, detach views.
 - **Undo**: Obsidian editor history + File Recovery core plugin cover bad writes; diff modal is the primary guard.

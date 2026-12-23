@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { OllamaCorsError } from '../../src/ollama/errors';
 import type { ModelInfo } from '../../src/ollama/models';
 import { makeController } from './controller-harness';
@@ -112,5 +112,15 @@ describe('ChatController models', () => {
     await controller.refreshModels();
     await controller.refreshModels();
     expect(controller.snapshot().modelHint).toBe('llama3:8b not installed, using gemma:2b.');
+  });
+
+  it('preloads the selected model, and does nothing before one is selected', async () => {
+    const loadedContext = vi.fn<(id: string) => Promise<number | null>>(() => Promise.resolve(4096));
+    const { controller } = makeController([], { client: { ...list(tools), loadedContext } });
+    controller.preload();
+    expect(loadedContext).not.toHaveBeenCalled();
+    await controller.refreshModels();
+    controller.preload();
+    expect(loadedContext.mock.calls).toEqual([['qwen3:8b']]);
   });
 });

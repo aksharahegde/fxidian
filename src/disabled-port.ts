@@ -20,4 +20,5 @@ export class DisabledPort implements ChatControllerPort {
   setIncludeNote = (): void => undefined;
   attachSelection = (): void => undefined;
   refreshModels = (): Promise<void> => Promise.resolve();
+  preload = (): void => undefined;
 }

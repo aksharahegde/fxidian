@@ -27,6 +27,11 @@ describe('ChatView', () => {
     expect(view.getViewType()).toBe(VIEW_TYPE);
     expect(view.contentEl.classList.contains('fxidian-view')).toBe(true);
   });
+  it('preloads the model on open', async () => {
+    const port = new FakePort();
+    await new ChatView(leaf(), port, () => undefined, () => undefined).onOpen();
+    expect(port.preload).toHaveBeenCalledTimes(1);
+  });
   it('continues a generating message from the snapshot with later deltas', async () => {
     const port = new FakePort({ status: 'generating', messages: [textMessage('m1', 'assistant', 'Hel')] });
     const view = new ChatView(leaf(), port, () => undefined, () => undefined);

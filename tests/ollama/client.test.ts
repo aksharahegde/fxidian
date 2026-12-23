@@ -93,3 +93,29 @@ describe('OllamaClient.listModels', () => {
     expect(request.mock.calls[0]?.[0]).toMatchObject({ throw: false });
   });
 });
+
+describe('OllamaClient.loadedContext', () => {
+  const ps = (...models: object[]) => ({ status: 200, json: { models } });
+
+  it('reads the context size of a running model without loading it', async () => {
+    request.mockResolvedValueOnce(ps({ name: 'b', context_length: 1 }, { name: 'a', context_length: 4096 }));
+    expect(await client.loadedContext('a')).toBe(4096);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the model first when it is not running', async () => {
+    request
+      .mockResolvedValueOnce(ps())
+      .mockResolvedValueOnce({ status: 200, json: { done: true } })
+      .mockResolvedValueOnce(ps({ name: 'a', context_length: 4096 }));
+    expect(await client.loadedContext('a')).toBe(4096);
+    expect(request.mock.calls[1]?.[0]).toMatchObject({ url: 'http://127.0.0.1:11434/api/generate', method: 'POST' });
+  });
+
+  it('returns null when unknown or unreachable', async () => {
+    request.mockResolvedValueOnce(ps({ name: 'a' }));
+    expect(await client.loadedContext('a')).toBeNull();
+    request.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    expect(await client.loadedContext('a')).toBeNull();
+  });
+});

@@ -15,5 +15,9 @@ export const ShowResponseSchema = z.object({
   model_info: z.record(z.string(), z.unknown()).optional(),
 });
 
+export const PsResponseSchema = z.object({
+  models: z.array(z.object({ name: z.string(), context_length: z.number().optional() })),
+});
+
 export type TagsResponse = z.infer<typeof TagsResponseSchema>;
 export type ShowResponse = z.infer<typeof ShowResponseSchema>;
