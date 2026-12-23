@@ -73,6 +73,7 @@ export class ChatView extends ItemView {
       if (e.status === 'disabled' && e.reason === 'jspi') this.build(true);
     });
     if (this.app.workspace.getActiveViewOfType(ChatView) === this) this.focusComposer();
+    this.port.preload();
     return Promise.resolve();
   }
 

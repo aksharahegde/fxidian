@@ -8,7 +8,7 @@ import { FakeStore } from './fake-store';
 import { FakeBackend, type Step } from './fake-backend';
 
 export interface HarnessOverrides {
-  client?: Pick<OllamaClient, 'listModels'>;
+  client?: Pick<OllamaClient, 'listModels'> & Partial<Pick<OllamaClient, 'loadedContext'>>;
   probeStreaming?: () => Promise<void>;
   settings?: Record<string, unknown>;
   store?: FakeStore;

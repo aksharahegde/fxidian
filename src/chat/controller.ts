@@ -76,6 +76,12 @@ export class ChatController implements ChatControllerPort {
 
   refreshModels = (): Promise<void> => this.models.refresh();
 
+  /** Loads the selected model so the first message does not wait for it; load errors surface on send. */
+  preload(): void {
+    const { status, selected } = this.snap;
+    if (status === 'idle' && selected !== null) void this.deps.client.loadedContext(selected);
+  }
+
   modelInfo = (id: string): ModelInfo | undefined => this.models.info(id);
 
   async newChat(): Promise<void> {

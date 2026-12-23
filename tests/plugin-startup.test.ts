@@ -4,6 +4,7 @@ import type { ChatController } from '../src/chat/controller';
 import type { PluginData } from '../src/plugin-data';
 import { wireStartup } from '../src/plugin-startup';
 import { parseSettings } from '../src/settings';
+import { ChatView, VIEW_TYPE } from '../src/ui/chat-view';
 import { TFile as MockFile } from './mocks/fake-app';
 
 const file = (path: string): TFile => new MockFile(path) as unknown as TFile;
@@ -68,5 +69,36 @@ describe('active note sync', () => {
     t.state.leaves = [leaf(file('fxidian-chats/chat.md'))];
     t.fire();
     expect(t.setActiveNote).toHaveBeenLastCalledWith(null);
+  });
+});
+
+describe('model preload at launch', () => {
+  async function launch(view: unknown): Promise<string[]> {
+    const calls: string[] = [];
+    const step = (name: string) => () => { calls.push(name); return Promise.resolve(); };
+    const workspace = {
+      on: () => ({}),
+      getActiveFile: () => null,
+      getLeavesOfType: (type: string) => (type === VIEW_TYPE ? [{ view }] : []),
+      onLayoutReady: (fn: () => void) => { fn(); },
+    };
+    wireStartup({
+      plugin: { app: { workspace, metadataCache: { on: () => ({}) } }, registerEvent: () => undefined } as unknown as Plugin,
+      data: { settings: parseSettings({}) } as unknown as PluginData,
+      controller: {
+        setActiveNote: () => undefined, refreshModels: step('refresh'), resumeLast: step('resume'), preload: step('preload'),
+      } as unknown as ChatController,
+      store: { pruneOrphans: () => Promise.resolve(0) },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+    return calls;
+  }
+
+  it('preloads after the last chat is resumed when a chat view is open', async () => {
+    expect(await launch(Object.create(ChatView.prototype))).toEqual(['refresh', 'resume', 'preload']);
+  });
+
+  it('does not preload when the chat view is not loaded', async () => {
+    expect(await launch({})).toEqual(['refresh', 'resume']);
   });
 });
