@@ -311,4 +311,41 @@ describe('LibfxBackend', () => {
     expect(last?.model).toBe('a');
     expect(last?.checkpoint).toBe(fake.bytes);
   });
+
+  describe('loaded context size', () => {
+    const windowOf = (o: EngineOptions | undefined): number | undefined =>
+      typeof o?.provider === 'object' ? o.provider.models?.a?.contextWindow : undefined;
+
+    it('caps the window, even numCtx, at what Ollama loaded', async () => {
+      const { fake, backend, deps } = setup({ settings: { numCtx: 16384 } });
+      const resolvePrompt = vi.fn((text: string) => Promise.resolve(text));
+      Object.assign(deps, { resolvePrompt, loadedContext: () => Promise.resolve(4096) });
+      await collect(backend.send('q', ctx, new AbortController().signal));
+      expect(windowOf(fake.created[0])).toBe(4096);
+      expect(resolvePrompt).toHaveBeenCalledWith('q', ctx, 4096);
+    });
+
+    it('recreates the engine from a checkpoint with a re-trimmed transcript when the size changes', async () => {
+      const { fake, backend, deps } = setup();
+      await backend.reset({ kind: 'transcript', messages: Array.from({ length: 50 }, (_, i) => long(i)) }, 'c1');
+      deps.loadedContext = () => Promise.resolve(4096);
+      await collect(backend.send('q', ctx, new AbortController().signal));
+      await collect(backend.send('q', ctx, new AbortController().signal));
+      expect(fake.created).toHaveLength(2);
+      expect(fake.created[1]?.checkpoint).toEqual(fake.bytes);
+      const seedLength = (o: EngineOptions | undefined): number => o?.instructions?.[1]?.length ?? 0;
+      expect(seedLength(fake.created[1])).toBeGreaterThan(0);
+      expect(seedLength(fake.created[1])).toBeLessThan(seedLength(fake.created[0]) * 0.6);
+    });
+
+    it('can be stopped while the model is loading', async () => {
+      const { fake, backend, deps } = setup();
+      deps.loadedContext = () => new Promise(() => undefined);
+      const abort = new AbortController();
+      const events = collect(backend.send('q', ctx, abort.signal));
+      abort.abort();
+      expect(await events).toEqual([{ type: 'done', stopReason: 'cancelled' }]);
+      expect(fake.created).toHaveLength(0);
+    });
+  });
 });

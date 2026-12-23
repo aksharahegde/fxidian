@@ -48,7 +48,7 @@ Manual server:
 OLLAMA_ORIGINS=app://obsidian.md ollama serve
 ```
 
-Set `OLLAMA_CONTEXT_LENGTH` on the Ollama side as well. Ollama's OpenAI-compatible endpoint ignores `num_ctx`.
+Set `OLLAMA_CONTEXT_LENGTH` on the Ollama side as well. Ollama's OpenAI-compatible endpoint ignores `num_ctx`. fxidian reads the size Ollama actually loaded and trims notes and history to fit, so a small context means shorter notes.
 
 ## Install
 

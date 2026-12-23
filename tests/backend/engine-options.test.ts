@@ -17,7 +17,7 @@ function requestFor(thinking: string, supportsThinking: boolean): unknown {
     resolvePrompt: (text) => Promise.resolve(text),
     modelInfo: () => info,
   };
-  const opts = buildEngineOptions(deps, { model: 'a', sessionId: 's', transcript: null }, hooks);
+  const opts = buildEngineOptions(deps, { model: 'a', sessionId: 's', loadedContext: null, seed: null }, hooks);
   const provider = opts.provider;
   if (typeof provider !== 'object') throw new Error('expected custom provider');
   return provider.models?.['a']?.request;
@@ -42,7 +42,7 @@ describe('buildEngineOptions', () => {
       resolvePrompt: (text) => Promise.resolve(text),
       modelInfo: () => undefined,
     };
-    const opts = buildEngineOptions(deps, { model: 'a', sessionId: 's', transcript: null }, { onTransportError: () => undefined, onStaleCheckpoint: () => undefined });
+    const opts = buildEngineOptions(deps, { model: 'a', sessionId: 's', loadedContext: null, seed: null }, { onTransportError: () => undefined, onStaleCheckpoint: () => undefined });
     expect(opts.wasm).toBe(wasm);
   });
 });

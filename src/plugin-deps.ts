@@ -45,6 +45,8 @@ export function buildRuntime(plugin: Plugin, data: PluginData): Runtime {
     turn,
     resolvePrompt: (text, ctx, contextTokens) => resolvePrompt(app, text, ctx, contextTokens, tracker),
     modelInfo: (id) => lookup.modelInfo(id),
+    loadedContext: (model) => client.loadedContext(model),
+    onRequest: (body) => { tracker.observeRequest(body); },
     onSessionReset: () => { tracker.reset(); },
   });
   const controller = new ChatController({

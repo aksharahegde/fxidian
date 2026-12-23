@@ -15,6 +15,9 @@ export interface BackendDeps {
   turn: TurnRef;
   resolvePrompt: (text: string, ctx: PromptContext, contextTokens: number) => Promise<string>;
   modelInfo: (id: string) => ModelInfo | undefined;
+  /** Context size Ollama really gave the model, loading it if needed; null when unknown. */
+  loadedContext?: (model: string) => Promise<number | null>;
+  onRequest?: (body: string) => void;
   createEngine?: (opts: FxBrowserEngineOptions) => Promise<FxEngine>;
   probe?: (baseUrl: string) => Promise<boolean>;
   onSessionReset?: () => void;
@@ -24,7 +27,8 @@ export interface BackendDeps {
 export interface OptionsState {
   model: string;
   sessionId: string;
-  transcript: string | null;
+  loadedContext: number | null;
+  seed: StoredMessage[] | null;
 }
 
 export interface OptionsHooks {
@@ -35,15 +39,21 @@ export interface OptionsHooks {
 const FALLBACK_CONTEXT = 8192;
 const encoder = new TextEncoder();
 
-export function renderSeed(deps: BackendDeps, model: string, messages: StoredMessage[]): string {
+function renderSeed(deps: BackendDeps, state: OptionsState, messages: StoredMessage[]): string {
   const baseBytes = encoder.encode(deps.baseInstructions()).length;
-  return renderTranscript(messages, seedLimits(contextWindow(deps, model), baseBytes));
+  return renderTranscript(messages, seedLimits(contextWindow(deps, state), baseBytes));
 }
 
-export function contextWindow(deps: BackendDeps, model: string): number {
-  const numCtx = deps.settings().numCtx;
-  if (numCtx !== null) return numCtx;
-  return Math.min(deps.modelInfo(model)?.contextLength ?? FALLBACK_CONTEXT, FALLBACK_CONTEXT);
+export function contextWindow(deps: BackendDeps, state: OptionsState): number {
+  const wanted =
+    deps.settings().numCtx ??
+    Math.min(deps.modelInfo(state.model)?.contextLength ?? FALLBACK_CONTEXT, FALLBACK_CONTEXT);
+  return Math.min(wanted, state.loadedContext ?? wanted);
+}
+
+function bodyText(body: BodyInit | null | undefined): string | null {
+  if (typeof body === 'string') return body;
+  return body instanceof Uint8Array ? new TextDecoder().decode(body) : null;
 }
 
 export function buildEngineOptions(
@@ -63,14 +73,15 @@ export function buildEngineOptions(
     execute: (input, context) => t.execute(input, context),
   }));
   const instructions = [deps.baseInstructions()];
-  if (state.transcript) instructions.push(state.transcript);
+  const transcript = state.seed ? renderSeed(deps, state, state.seed) : '';
+  if (transcript) instructions.push(transcript);
   return {
     provider: {
       name: 'ollama',
       baseUrl: ollamaBaseUrl + '/v1',
       models: {
         [state.model]: {
-          contextWindow: contextWindow(deps, state.model),
+          contextWindow: contextWindow(deps, state),
           supportsToolUse: info?.supportsTools ?? true,
           request: thinking === 'off' && info?.supportsThinking === true ? { temperature, reasoning_effort: 'none' } : { temperature },
         },
@@ -79,7 +90,11 @@ export function buildEngineOptions(
     model: state.model,
     instructions,
     tools,
-    fetch: (input, init) => window.fetch(input, init),
+    fetch: (input, init) => {
+      const body = bodyText(init.body);
+      if (body !== null) deps.onRequest?.(body);
+      return window.fetch(input, init);
+    },
     wasm: deps.wasm,
     sessionId: state.sessionId,
     checkpoint,
